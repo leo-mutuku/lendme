@@ -56,9 +56,12 @@ public class AuthService {
         if (users.existsByEmail(email)) {
             throw new ConflictException("Email is already registered");
         }
+        if (users.existsByIdNumber(req.idNumber())) {
+            throw new ConflictException("ID number is already registered");
+        }
 
-        User user = users.save(new User(req.firstName(), req.lastName(), phone, email,
-                passwordEncoder.encode(req.password())));
+        User user = users.save(new User(req.firstName(), req.lastName(), req.idNumber(), req.accountType(),
+                phone, email, passwordEncoder.encode(req.password())));
         otpService.issue(user, OtpPurpose.EMAIL_VERIFICATION);
 
         return new MessageResponse("Account created. We sent a 6-digit code to " + email + " to verify your email.");

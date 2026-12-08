@@ -35,6 +35,15 @@ public class User extends BaseEntity {
     @Column(name = "phone_number", nullable = false, unique = true, length = 13)
     private PhoneNumber phoneNumber;
 
+    /**id number */
+    @Column(name = "id_number", unique = true, length = 8)
+    private String idNumber;
+
+    /** The type of account the user has (borrower or lender). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_type", nullable = false, length = 20)
+    private AccountType accountType;
+
     /** Optional. Stored lower-case. */
     @Column(name = "email", unique = true)
     private Email email;
@@ -68,10 +77,12 @@ public class User extends BaseEntity {
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified;
 
-    public User(String firstName, String lastName, PhoneNumber phoneNumber,
+    public User(String firstName, String lastName, String idNumber, AccountType accountType, PhoneNumber phoneNumber,
                 Email email, String passwordHash) {
         this.firstName = requireText(firstName, "firstName");
         this.lastName = requireText(lastName, "lastName");
+        this.idNumber = requireText(idNumber, "idNumber");
+        this.accountType = java.util.Objects.requireNonNull(accountType, "accountType is required");
         this.phoneNumber = java.util.Objects.requireNonNull(phoneNumber, "phoneNumber is required");
         this.email = email;                       // optional
         this.passwordHash = requireText(passwordHash, "passwordHash");
