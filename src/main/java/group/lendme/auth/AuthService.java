@@ -255,7 +255,7 @@ public class AuthService {
         TokenService.AccessToken access = tokenService.issueAccessToken(user);
         RefreshTokenService.IssuedRefreshToken refresh = refreshTokenService.issue(user.getId());
         return AuthResponse.bearer(access.value(), access.expiresAt(),
-                refresh.value(), refresh.expiresAt(), user.getId());
+                refresh.value(), refresh.expiresAt(), UserSummary.from(user));
     }
 
     private static UnauthorizedException invalidCredentials() {
