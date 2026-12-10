@@ -4,8 +4,6 @@ import group.lendme.common.entity.BaseEntity;
 import group.lendme.common.exception.BusinessRuleException;
 import group.lendme.loan.application.ApplicationStatus;
 import group.lendme.loan.application.LoanApplication;
-import group.lendme.loan.state.LoanState;
-import group.lendme.loan.state.LoanStatus;
 import group.lendme.repayment.Repayment;
 import group.lendme.user.User;
 import jakarta.persistence.*;
@@ -21,8 +19,10 @@ import java.util.UUID;
  * A real debt. It only exists once a LoanApplication has been approved:
  * the constructor is private and open() refuses anything not APPROVED.
  *
- * Its balance and status can only change through its own methods; the
- * state objects only say which status comes next.
+ * State pattern: Loan forwards recordRepayment, markOverdue and markDefaulted
+ * to its current LoanState, which decides whether the action is allowed and
+ * what the next state is. Only Loan and its states (same package) can call
+ * setState and reduceBalance, so no other code can change the balance or status.
  *
  * Borrower and lender are positions a User takes on THIS loan.
  * The same User can be the borrower on one loan and the lender on another.
@@ -63,10 +63,15 @@ public class Loan extends BaseEntity {
     @Column(name = "due_date", nullable = false)
     private LocalDate dueDate;
 
-    /** Stored in the database; the matching LoanState comes from status.state(). */
+    /** Stored in the database. Always matches state.status(). */
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private LoanStatus status;
+
+    /** The current state object (not stored; rebuilt from status after loading). */
+    @Transient
+    @Getter(AccessLevel.NONE)
+    private LoanState state;
 
     /** Private: use open(). Self-lending, canLend and amount were checked by the application. */
     private Loan(LoanApplication application, User lender, LocalDate startDate) {
@@ -78,7 +83,7 @@ public class Loan extends BaseEntity {
         this.interestAmount = application.getInterestAmount();
         this.balance = principal.add(interestAmount);   // nothing repaid yet
         this.dueDate = startDate.plusMonths(application.getTermMonths());
-        this.status = LoanStatus.ACTIVE;   // a loan starts active - the request steps are done
+        setState(new ActiveState());   // a loan starts active - the request steps are done
     }
 
     /**
@@ -98,33 +103,53 @@ public class Loan extends BaseEntity {
         return new Loan(application, lender, startDate);
     }
 
-    // ---------- actions: the state decides the next status, Loan applies it ----------
+    // ---------- actions: forwarded to the current state ----------
 
     public void recordRepayment(Repayment repayment) {
-        BigDecimal amount = repayment.getAmount();
-        if (amount == null || amount.signum() <= 0) {
-            throw new IllegalArgumentException("Repayment must be positive");
-        }
-        BigDecimal newBalance = balance.subtract(amount);
-        LoanStatus next = state().onRepayment(newBalance.signum() <= 0);  // refuses if not allowed
-        if (newBalance.signum() < 0) {
-            throw new BusinessRuleException("OVERPAYMENT", "Repayment exceeds outstanding balance");
-        }
-        this.balance = newBalance;
-        this.status = next;
+        state.recordRepayment(this, repayment);
     }
 
-    public void markOverdue()   { this.status = state().onOverdue(); }
+    public void markOverdue() {
+        state.markOverdue(this);
+    }
 
-    public void markDefaulted() { this.status = state().onDefault(); }
+    public void markDefaulted() {
+        state.markDefaulted(this);
+    }
 
-    public boolean isPastDue(LocalDate today) { return today.isAfter(dueDate); }
+    // ---------- used by the states only (package-private) ----------
 
-    public boolean isFullyPaid() { return balance.signum() == 0; }
+    void setState(LoanState newState) {
+        this.state = newState;
+        this.status = newState.status();
+    }
 
-    public BigDecimal getTotalRepayable() { return principal.add(interestAmount); }
+    void reduceBalance(BigDecimal amount) {
+        if (amount.compareTo(balance) > 0) {
+            throw new BusinessRuleException("OVERPAYMENT", "Repayment exceeds outstanding balance");
+        }
+        this.balance = balance.subtract(amount);
+    }
 
-    private LoanState state() { return status.state(); }
+    /** JPA loads only the status column; rebuild the matching state object. */
+    @PostLoad
+    private void restoreState() {
+        this.state = status.toState();
+    }
+
+    // ---------- queries ----------
+
+    public boolean isPastDue(LocalDate today) {
+        return today.isAfter(dueDate);
+    }
+
+    public boolean isFullyPaid() {
+        return balance.signum() == 0;
+    }
+
+    public BigDecimal getTotalRepayable() {
+        return principal.add(interestAmount);
+    }
 
     // ---------- position checks (replace "roles" for loan actions) ----------
 
