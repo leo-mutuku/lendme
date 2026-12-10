@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Builds real loans for tests the same way the app does:
+ * Builds real applications and loans for tests the same way the app does:
  * offer -> application -> approve. Principal 1000 + 10% flat interest = balance 1100,
  * 6-month term, so the due date is start + 6 months.
  */
@@ -20,15 +20,23 @@ public final class TestLoans {
     private TestLoans() {
     }
 
-    public static Loan openLoan(LocalDate start) {
+    /** A SUBMITTED application together with the people involved. */
+    public record Submitted(User lender, User borrower, LoanApplication application) {}
+
+    public static Submitted submittedApplication(LocalDate submittedOn) {
         User lender = user("Lena", "+254700000001", "lena@example.com", "1111111");
         lender.markKycVerified();
         User borrower = user("Ben", "+254700000002", "ben@example.com", "2222222");
 
         LoanOffer offer = new LoanOffer(lender, new OfferTerms("Starter loan", "For testing",
                 money(100), money(5000), money(10000), money(10), 1, 12));
-        LoanApplication application = new LoanApplication(offer, borrower, money(1000), 6, "School fees", start);
-        Loan loan = application.approve(lender, start);
+        LoanApplication application = new LoanApplication(offer, borrower, money(1000), 6, "School fees", submittedOn);
+        return new Submitted(lender, borrower, application);
+    }
+
+    public static Loan openLoan(LocalDate start) {
+        Submitted submitted = submittedApplication(start);
+        Loan loan = submitted.application().approve(submitted.lender(), start);
         ReflectionTestUtils.setField(loan, "id", UUID.randomUUID());
         return loan;
     }

@@ -73,6 +73,14 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     @Transactional
     @Override
+    public ApplicationResponse startReview(UUID applicationId, UUID lenderId) {
+        LoanApplication application = findVisibleTo(applicationId, lenderId);
+        application.startReview(user(lenderId));
+        return ApplicationResponse.from(application, null);
+    }
+
+    @Transactional
+    @Override
     public ApplicationResponse approve(UUID applicationId, UUID lenderId) {
         LoanApplication application = findVisibleTo(applicationId, lenderId);
         Loan loan = loans.save(application.approve(user(lenderId), LocalDate.now()));

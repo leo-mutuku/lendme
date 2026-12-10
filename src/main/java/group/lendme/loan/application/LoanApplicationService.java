@@ -22,6 +22,9 @@ public interface LoanApplicationService {
                                                Pageable pageable);
 
     /** Creates the loan and takes the amount out of the offer's pool. */
+    /** The offer's lender marks the application UNDER_REVIEW; the borrower can no longer withdraw. */
+    ApplicationResponse startReview(UUID applicationId, UUID lenderId);
+
     ApplicationResponse approve(UUID applicationId, UUID lenderId);
 
     ApplicationResponse reject(UUID applicationId, UUID lenderId, String reason);

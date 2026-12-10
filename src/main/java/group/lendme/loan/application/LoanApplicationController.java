@@ -65,6 +65,13 @@ public class LoanApplicationController {
         return applicationService.received(userId(jwt), status, offerId, newestFirst(page, size));
     }
 
+    @PostMapping("/{applicationId}/review")
+    @Operation(summary = "Start reviewing (optional)",
+            description = "Marks the application UNDER_REVIEW. The borrower can no longer withdraw it.")
+    public ApplicationResponse startReview(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID applicationId) {
+        return applicationService.startReview(applicationId, userId(jwt));
+    }
+
     @PostMapping("/{applicationId}/approve")
     @Operation(summary = "Approve (creates the loan)",
             description = "Takes the amount out of the offer's pool. Fails if not enough is left.")
