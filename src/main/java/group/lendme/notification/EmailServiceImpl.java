@@ -72,4 +72,20 @@ public class EmailServiceImpl implements EmailService {
                 Log in to LendMe to see the details.
                 """.formatted(firstName, dueDate, statusText, balance.toPlainString()));
     }
+
+    @Override
+    public void sendRepaymentReceived(String to, String firstName, String borrowerName, BigDecimal amount,
+                                      BigDecimal balanceAfter, LoanStatus statusAfter) {
+        String outcome = statusAfter == LoanStatus.COMPLETED
+                ? "The loan is now fully repaid."
+                : "Outstanding balance: KES " + balanceAfter.toPlainString() + ".";
+        sender.send(to, "Repayment received from " + borrowerName, """
+                Hi %s,
+
+                %s repaid KES %s on a loan you funded.
+                %s
+
+                Log in to LendMe to see the details.
+                """.formatted(firstName, borrowerName, amount.toPlainString(), outcome));
+    }
 }

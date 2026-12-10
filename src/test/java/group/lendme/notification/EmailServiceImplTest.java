@@ -1,8 +1,10 @@
 package group.lendme.notification;
 
 import group.lendme.auth.otp.OtpPurpose;
+import group.lendme.loan.LoanStatus;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 
 import static org.mockito.ArgumentMatchers.contains;
@@ -21,5 +23,13 @@ class EmailServiceImplTest {
         emailService.sendOtp("jane@example.com", "Jane", OtpPurpose.LOGIN, "123456", Duration.ofMinutes(10));
 
         verify(sender).send(eq("jane@example.com"), eq("Your LendMe login code"), contains("123456"));
+    }
+
+    @Test
+    void repaymentEmailSaysWhenTheLoanIsFullyRepaid() {
+        emailService.sendRepaymentReceived("lena@example.com", "Lena", "Ben Test",
+                new BigDecimal("1100"), BigDecimal.ZERO, LoanStatus.COMPLETED);
+
+        verify(sender).send(eq("lena@example.com"), eq("Repayment received from Ben Test"), contains("fully repaid"));
     }
 }

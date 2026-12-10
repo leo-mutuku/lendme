@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * Published when LoanStatusJob moves a loan to a new status (Observer pattern):
- * the job doesn't know who reacts; listeners such as LoanStatusNotifier do.
+ * the job doesn't know who reacts; listeners such as LoanNotifier do.
  *
  * Holds plain values copied while the loan is loaded, so listeners that run
  * after the transaction never touch lazy-loaded entities.

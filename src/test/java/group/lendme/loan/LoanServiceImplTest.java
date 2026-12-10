@@ -60,6 +60,11 @@ class LoanServiceImplTest {
             ArgumentCaptor<Repayment> saved = ArgumentCaptor.forClass(Repayment.class);
             verify(repayments).save(saved.capture());
             assertThat(saved.getValue().getAmount()).isEqualByComparingTo("400");
+
+            ArgumentCaptor<RepaymentRecordedEvent> event = ArgumentCaptor.forClass(RepaymentRecordedEvent.class);
+            verify(events).publishEvent(event.capture());
+            assertThat(event.getValue().balanceAfter()).isEqualByComparingTo("700");
+            assertThat(event.getValue().lender().email()).isEqualTo("lena@example.com");
         }
 
         @Test
@@ -82,6 +87,7 @@ class LoanServiceImplTest {
             assertThatThrownBy(() -> loanService.repay(loan.getId(), borrowerId, new RepaymentRequest(BigDecimal.TEN)))
                     .isInstanceOf(BusinessRuleException.class);
             verify(repayments, never()).save(any());
+            verifyNoInteractions(events);
         }
     }
 

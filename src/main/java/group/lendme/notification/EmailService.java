@@ -24,4 +24,8 @@ public interface EmailService {
 
     /** A loan the user is part of (as borrower or lender) moved to a new status, e.g. OVERDUE. */
     void sendLoanStatusChanged(String to, String firstName, LoanStatus status, BigDecimal balance, LocalDate dueDate);
+
+    /** Tells the lender a borrower paid; says so when the payment cleared the loan. */
+    void sendRepaymentReceived(String to, String firstName, String borrowerName, BigDecimal amount,
+                               BigDecimal balanceAfter, LoanStatus statusAfter);
 }

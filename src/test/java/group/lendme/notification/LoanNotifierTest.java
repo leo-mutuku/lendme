@@ -3,6 +3,7 @@ package group.lendme.notification;
 import group.lendme.loan.LoanStatus;
 import group.lendme.loan.LoanStatusChangedEvent;
 import group.lendme.loan.LoanStatusChangedEvent.Person;
+import group.lendme.loan.RepaymentRecordedEvent;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -13,10 +14,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-class LoanStatusNotifierTest {
+class LoanNotifierTest {
 
     private final EmailService emailService = mock(EmailService.class);
-    private final LoanStatusNotifier notifier = new LoanStatusNotifier(emailService);
+    private final LoanNotifier notifier = new LoanNotifier(emailService);
 
     private final LoanStatusChangedEvent event = new LoanStatusChangedEvent(UUID.randomUUID(), LoanStatus.OVERDUE,
             new BigDecimal("1100"), LocalDate.of(2027, 7, 1),
@@ -38,5 +39,16 @@ class LoanStatusNotifierTest {
         notifier.onLoanStatusChanged(event);
 
         verify(emailService).sendLoanStatusChanged(eq("lena@example.com"), any(), any(), any(), any());
+    }
+
+    @Test
+    void repaymentEmailsOnlyTheLender() {
+        notifier.onRepaymentRecorded(new RepaymentRecordedEvent(UUID.randomUUID(), new BigDecimal("300"),
+                LocalDate.of(2027, 2, 1), new BigDecimal("800"), LoanStatus.ACTIVE,
+                "Ben Test", new Person("Lena", "lena@example.com")));
+
+        verify(emailService).sendRepaymentReceived("lena@example.com", "Lena", "Ben Test",
+                new BigDecimal("300"), new BigDecimal("800"), LoanStatus.ACTIVE);
+        verifyNoMoreInteractions(emailService);
     }
 }

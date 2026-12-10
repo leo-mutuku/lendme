@@ -53,6 +53,7 @@ public class LoanServiceImpl implements LoanService {
         Repayment repayment = new Repayment(loan, request.amount(), LocalDate.now(props.zone()));
         loan.recordRepayment(repayment);       // the state refuses if the loan is completed or defaulted
         repayments.save(repayment);
+        events.publishEvent(RepaymentRecordedEvent.of(loan, repayment.getAmount(), repayment.getPaidOn()));
         return LoanResponse.from(loan, repayments.findByLoanIdOrderByPaidOnAsc(loanId));
     }
 

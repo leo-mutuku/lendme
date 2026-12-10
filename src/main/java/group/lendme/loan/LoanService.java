@@ -22,6 +22,7 @@ public interface LoanService {
     /**
      * The borrower pays part or all of the balance. The loan's current state decides
      * whether this is allowed (ACTIVE or OVERDUE) and completes the loan when the balance reaches zero.
+     * Publishes a RepaymentRecordedEvent, so the lender is emailed.
      */
     LoanResponse repay(UUID loanId, UUID borrowerId, RepaymentRequest request);
 
