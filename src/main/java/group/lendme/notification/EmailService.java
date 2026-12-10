@@ -1,8 +1,11 @@
 package group.lendme.notification;
 
 import group.lendme.auth.otp.OtpPurpose;
+import group.lendme.loan.LoanStatus;
 
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.LocalDate;
 
 /**
  * The emails LendMe sends to users.
@@ -18,4 +21,7 @@ public interface EmailService {
     /** Tells a borrower whether the lender approved or rejected their application. */
     void sendApplicationDecision(String to, String firstName, String offerTitle,
                                  boolean approved, String details);
+
+    /** A loan the user is part of (as borrower or lender) moved to a new status, e.g. OVERDUE. */
+    void sendLoanStatusChanged(String to, String firstName, LoanStatus status, BigDecimal balance, LocalDate dueDate);
 }

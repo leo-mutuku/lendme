@@ -1,4 +1,3 @@
-
 package group.lendme.loan;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -18,4 +17,8 @@ public interface LoanRepository extends JpaRepository<Loan, UUID> {
 
     @Query("select l from Loan l where l.borrower.id = :userId or l.lender.id = :userId")
     List<Loan> findAllInvolving(UUID userId);       // both
+
+    /** Loans that still expect repayments (ACTIVE or OVERDUE), checked daily by LoanStatusJob. */
+    @Query("select l from Loan l where l.status in (group.lendme.loan.LoanStatus.ACTIVE, group.lendme.loan.LoanStatus.OVERDUE)")
+    List<Loan> findOpenLoans();
 }

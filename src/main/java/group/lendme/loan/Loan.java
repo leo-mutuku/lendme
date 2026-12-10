@@ -117,6 +117,11 @@ public class Loan extends BaseEntity {
         state.markDefaulted(this);
     }
 
+    /** Lets the current state react to the date (see LoanStatusJob). */
+    public void checkDueDate(LocalDate today, int defaultAfterDays) {
+        state.checkDueDate(this, today, defaultAfterDays);
+    }
+
     // ---------- used by the states only (package-private) ----------
 
     void setState(LoanState newState) {
@@ -138,10 +143,6 @@ public class Loan extends BaseEntity {
     }
 
     // ---------- queries ----------
-
-    public boolean isPastDue(LocalDate today) {
-        return today.isAfter(dueDate);
-    }
 
     public boolean isFullyPaid() {
         return balance.signum() == 0;

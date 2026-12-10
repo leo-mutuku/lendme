@@ -1,20 +1,15 @@
 package group.lendme.loan;
 
 import group.lendme.common.exception.BusinessRuleException;
-import group.lendme.loan.application.LoanApplication;
-import group.lendme.loan.offer.LoanOffer;
-import group.lendme.loan.offer.OfferTerms;
 import group.lendme.repayment.Repayment;
-import group.lendme.user.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.UUID;
 
+import static group.lendme.loan.TestLoans.money;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -30,14 +25,7 @@ class LoanStateTest {
 
     @BeforeEach
     void openLoan() {
-        User lender = user("Lena", "+254700000001", "lena@example.com", "1111111");
-        lender.markKycVerified();
-        User borrower = user("Ben", "+254700000002", "ben@example.com", "2222222");
-
-        LoanOffer offer = new LoanOffer(lender, new OfferTerms("Starter loan", "For testing",
-                money(100), money(5000), money(10000), money(10), 1, 12));
-        LoanApplication application = new LoanApplication(offer, borrower, money(1000), 6, "School fees", START);
-        loan = application.approve(lender, START);
+        loan = TestLoans.openLoan(START);
     }
 
     @Test
@@ -138,6 +126,42 @@ class LoanStateTest {
         }
     }
 
+    @Nested
+    class CheckDueDate {
+
+        private static final int DEFAULT_AFTER_DAYS = 30;
+
+        @Test
+        void activeLoanStaysActiveUpToAndOnTheDueDate() {
+            loan.checkDueDate(loan.getDueDate(), DEFAULT_AFTER_DAYS);
+            assertThat(loan.getStatus()).isEqualTo(LoanStatus.ACTIVE);
+        }
+
+        @Test
+        void activeLoanBecomesOverdueTheDayAfterTheDueDate() {
+            loan.checkDueDate(loan.getDueDate().plusDays(1), DEFAULT_AFTER_DAYS);
+            assertThat(loan.getStatus()).isEqualTo(LoanStatus.OVERDUE);
+        }
+
+        @Test
+        void overdueLoanDefaultsOnlyAfterTheGracePeriod() {
+            loan.markOverdue();
+
+            loan.checkDueDate(loan.getDueDate().plusDays(DEFAULT_AFTER_DAYS), DEFAULT_AFTER_DAYS);
+            assertThat(loan.getStatus()).isEqualTo(LoanStatus.OVERDUE);
+
+            loan.checkDueDate(loan.getDueDate().plusDays(DEFAULT_AFTER_DAYS + 1), DEFAULT_AFTER_DAYS);
+            assertThat(loan.getStatus()).isEqualTo(LoanStatus.DEFAULTED);
+        }
+
+        @Test
+        void finishedLoansIgnoreTheDate() {
+            pay(1100);
+            loan.checkDueDate(loan.getDueDate().plusYears(1), DEFAULT_AFTER_DAYS);
+            assertThat(loan.getStatus()).isEqualTo(LoanStatus.COMPLETED);
+        }
+    }
+
     @Test
     void stateIsRebuiltFromTheStoredStatusAfterLoading() {
         loan.markOverdue();
@@ -158,17 +182,5 @@ class LoanStateTest {
         assertThatThrownBy(action::run)
                 .isInstanceOfSatisfying(BusinessRuleException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(errorCode));
-    }
-
-    private static BigDecimal money(int amount) {
-        return BigDecimal.valueOf(amount);
-    }
-
-    /** Users get their id from the database; set one here because the rules compare ids. */
-    private static User user(String name, String phone, String email, String idNumber) {
-        User user = new User(name, "Test", new NationalId(idNumber), AccountType.BORROWER,
-                new PhoneNumber(phone), new Email(email), "hash");
-        ReflectionTestUtils.setField(user, "id", UUID.randomUUID());
-        return user;
     }
 }

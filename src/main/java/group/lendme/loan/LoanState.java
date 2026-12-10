@@ -3,6 +3,8 @@ package group.lendme.loan;
 import group.lendme.common.exception.BusinessRuleException;
 import group.lendme.repayment.Repayment;
 
+import java.time.LocalDate;
+
 /**
  * State pattern: what a Loan may do depends on the state it is in.
  *
@@ -27,6 +29,13 @@ interface LoanState {
 
     default void markDefaulted(Loan loan) {
         throw notAllowed("mark defaulted");
+    }
+
+    /**
+     * Called every day by LoanStatusJob. Each state decides whether the date
+     * moves the loan on; by default nothing happens (completed or defaulted loans).
+     */
+    default void checkDueDate(Loan loan, LocalDate today, int defaultAfterDays) {
     }
 
     private BusinessRuleException notAllowed(String action) {

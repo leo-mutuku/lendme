@@ -1,10 +1,13 @@
 package group.lendme.notification;
 
 import group.lendme.auth.otp.OtpPurpose;
+import group.lendme.loan.LoanStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.LocalDate;
 
 /**
  * Writes the text of each email and hands it to an EmailSender.
@@ -54,5 +57,19 @@ public class EmailServiceImpl implements EmailService {
 
                 %s
                 """.formatted(firstName, offerTitle, approved ? "approved" : "not approved", details));
+    }
+
+    @Override
+    public void sendLoanStatusChanged(String to, String firstName, LoanStatus status,
+                                      BigDecimal balance, LocalDate dueDate) {
+        String statusText = status.name().toLowerCase();
+        sender.send(to, "Your LendMe loan is now " + statusText, """
+                Hi %s,
+
+                The loan that was due on %s is now %s.
+                Outstanding balance: KES %s.
+
+                Log in to LendMe to see the details.
+                """.formatted(firstName, dueDate, statusText, balance.toPlainString()));
     }
 }
