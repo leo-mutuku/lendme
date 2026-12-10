@@ -13,8 +13,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * A person on LendMe. Borrower/lender are not stored here - they are the
- * positions a user takes on a specific Loan.
+ * A person on LendMe. accountType records what they signed up as (borrower or lender);
+ * on each Loan they still take the borrower or lender position.
  *
  * Inheritance:   extends BaseEntity (id, createdAt, updatedAt, version).
  * Encapsulation: no setters; state changes only through business methods.
@@ -35,9 +35,9 @@ public class User extends BaseEntity {
     @Column(name = "phone_number", nullable = false, unique = true, length = 13)
     private PhoneNumber phoneNumber;
 
-    /**id number */
-    @Column(name = "id_number", unique = true, length = 8)
-    private String idNumber;
+    /** Kenyan national ID. Required for new users; NULL only for users created before V12. */
+    @Column(name = "id_number", unique = true, length = NationalId.MAX_LENGTH)
+    private NationalId idNumber;
 
     /** The type of account the user has (borrower or lender). */
     @Enumerated(EnumType.STRING)
@@ -77,11 +77,11 @@ public class User extends BaseEntity {
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified;
 
-    public User(String firstName, String lastName, String idNumber, AccountType accountType, PhoneNumber phoneNumber,
-                Email email, String passwordHash) {
+    public User(String firstName, String lastName, NationalId idNumber, AccountType accountType,
+                PhoneNumber phoneNumber, Email email, String passwordHash) {
         this.firstName = requireText(firstName, "firstName");
         this.lastName = requireText(lastName, "lastName");
-        this.idNumber = requireText(idNumber, "idNumber");
+        this.idNumber = java.util.Objects.requireNonNull(idNumber, "idNumber is required");
         this.accountType = java.util.Objects.requireNonNull(accountType, "accountType is required");
         this.phoneNumber = java.util.Objects.requireNonNull(phoneNumber, "phoneNumber is required");
         this.email = email;                       // optional

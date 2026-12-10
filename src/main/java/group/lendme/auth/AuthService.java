@@ -12,6 +12,7 @@ import group.lendme.common.exception.ForbiddenException;
 import group.lendme.common.exception.UnauthorizedException;
 import group.lendme.config.SecurityProperties;
 import group.lendme.user.Email;
+import group.lendme.user.NationalId;
 import group.lendme.user.PhoneNumber;
 import group.lendme.user.User;
 import group.lendme.user.UserRepository;
@@ -49,6 +50,7 @@ public class AuthService {
     public MessageResponse register(RegisterRequest req) {
         PhoneNumber phone = new PhoneNumber(req.phoneNumber());
         Email email = new Email(req.email());
+        NationalId idNumber = new NationalId(req.idNumber());
 
         if (users.existsByPhoneNumber(phone)) {
             throw new ConflictException("Phone number is already registered");
@@ -56,11 +58,11 @@ public class AuthService {
         if (users.existsByEmail(email)) {
             throw new ConflictException("Email is already registered");
         }
-        if (users.existsByIdNumber(req.idNumber())) {
+        if (users.existsByIdNumber(idNumber)) {
             throw new ConflictException("ID number is already registered");
         }
 
-        User user = users.save(new User(req.firstName(), req.lastName(), req.idNumber(), req.accountType(),
+        User user = users.save(new User(req.firstName(), req.lastName(), idNumber, req.accountType(),
                 phone, email, passwordEncoder.encode(req.password())));
         otpService.issue(user, OtpPurpose.EMAIL_VERIFICATION);
 
