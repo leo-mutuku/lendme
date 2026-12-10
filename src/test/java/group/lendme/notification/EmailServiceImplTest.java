@@ -1,0 +1,25 @@
+package group.lendme.notification;
+
+import group.lendme.auth.otp.OtpPurpose;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+
+/** EmailServiceImpl only depends on the EmailSender interface, so a mock can stand in for SMTP. */
+class EmailServiceImplTest {
+
+    private final EmailSender sender = mock(EmailSender.class);
+    private final EmailService emailService = new EmailServiceImpl(sender);
+
+    @Test
+    void otpEmailUsesThePurposeSubjectAndContainsTheCode() {
+        emailService.sendOtp("jane@example.com", "Jane", OtpPurpose.LOGIN, "123456", Duration.ofMinutes(10));
+
+        verify(sender).send(eq("jane@example.com"), eq("Your LendMe login code"), contains("123456"));
+    }
+}

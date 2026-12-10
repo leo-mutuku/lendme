@@ -1,0 +1,58 @@
+package group.lendme.notification;
+
+import group.lendme.auth.otp.OtpPurpose;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.time.Duration;
+
+/**
+ * Writes the text of each email and hands it to an EmailSender.
+ * It does not know whether the email goes out by SMTP or to the log:
+ * that depends on which EmailSender Spring injects.
+ */
+@Service
+@RequiredArgsConstructor
+public class EmailServiceImpl implements EmailService {
+
+    private final EmailSender sender;
+
+    @Override
+    public void sendOtp(String to, String firstName, OtpPurpose purpose, String code, Duration ttl) {
+        String body = """
+                Hi %s,
+
+                Your LendMe code to %s is: %s
+
+                It expires in %d minutes. If you did not request this, you can ignore this email.
+                """.formatted(firstName, purpose.action(), code, ttl.toMinutes());
+
+        sender.send(to, purpose.emailSubject(), body);
+    }
+
+    @Override
+    public void sendPasswordChanged(String to, String firstName) {
+        sender.send(to, "Your LendMe password was changed", """
+                Hi %s,
+
+                The password for your LendMe account was just changed and you were signed out
+                on your other devices.
+
+                If this wasn't you, reset your password right away using "Forgot password".
+                """.formatted(firstName));
+    }
+
+    @Override
+    public void sendApplicationDecision(String to, String firstName, String offerTitle,
+                                        boolean approved, String details) {
+        String subject = approved ? "Your LendMe loan application was approved"
+                                  : "Your LendMe loan application was not approved";
+        sender.send(to, subject, """
+                Hi %s,
+
+                Your application to "%s" was %s.
+
+                %s
+                """.formatted(firstName, offerTitle, approved ? "approved" : "not approved", details));
+    }
+}

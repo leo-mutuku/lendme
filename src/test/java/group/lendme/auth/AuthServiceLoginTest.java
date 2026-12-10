@@ -42,7 +42,7 @@ class AuthServiceLoginTest {
         otpService = mock(OtpService.class);
         tokenService = mock(TokenService.class);
         refreshTokenService = mock(RefreshTokenService.class);
-        authService = new AuthService(users, passwordEncoder, otpService, tokenService,
+        authService = new AuthServiceImpl(users, passwordEncoder, otpService, tokenService,
                 refreshTokenService, null, null);
 
         user = new User("Jane", "Doe", new NationalId("12345678"), AccountType.BORROWER,

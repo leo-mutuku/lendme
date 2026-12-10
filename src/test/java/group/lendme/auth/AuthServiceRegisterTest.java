@@ -35,7 +35,7 @@ class AuthServiceRegisterTest {
         users = mock(UserRepository.class);
         passwordEncoder = mock(PasswordEncoder.class);
         otpService = mock(OtpService.class);
-        authService = new AuthService(users, passwordEncoder, otpService, null, null, null, null);
+        authService = new AuthServiceImpl(users, passwordEncoder, otpService, null, null, null, null);
 
         when(passwordEncoder.encode(any())).thenReturn("hashed");
         when(users.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
