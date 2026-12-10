@@ -31,6 +31,7 @@ public class SecurityConfig {
             WebConfig.API_V1 + "/auth/verify-email",
             WebConfig.API_V1 + "/auth/resend-verification",
             WebConfig.API_V1 + "/auth/login",
+            WebConfig.API_V1 + "/auth/login/verify",
             WebConfig.API_V1 + "/auth/refresh",
             WebConfig.API_V1 + "/auth/logout",
             WebConfig.API_V1 + "/auth/forgot-password",

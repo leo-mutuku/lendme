@@ -2,6 +2,9 @@ package group.lendme.user;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -32,5 +35,21 @@ class UserTest {
         assertThatThrownBy(() -> new User("Jane", "Doe", ID, null, PHONE, EMAIL, "hash"))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("accountType");
+    }
+
+    @Test
+    void accessIsDecidedByTheUser() {
+        Instant now = Instant.now();
+        User user = new User("Jane", "Doe", ID, AccountType.BORROWER, PHONE, EMAIL, "hash");
+        assertThat(user.accountAccess(now)).isEqualTo(AccountAccess.EMAIL_NOT_VERIFIED);
+
+        user.markEmailVerified();
+        assertThat(user.accountAccess(now)).isEqualTo(AccountAccess.ALLOWED);
+
+        user.recordFailedLogin(1, Duration.ofMinutes(15), now);
+        assertThat(user.accountAccess(now)).isEqualTo(AccountAccess.LOCKED);
+
+        user.disable();
+        assertThat(user.accountAccess(now)).isEqualTo(AccountAccess.DISABLED);
     }
 }

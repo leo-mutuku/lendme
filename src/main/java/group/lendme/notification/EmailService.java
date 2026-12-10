@@ -32,23 +32,15 @@ public class EmailService {
     }
 
     public void sendOtp(String to, String firstName, OtpPurpose purpose, String code, Duration ttl) {
-        String subject = switch (purpose) {
-            case EMAIL_VERIFICATION -> "Verify your LendMe email";
-            case PASSWORD_RESET -> "Reset your LendMe password";
-        };
-        String action = switch (purpose) {
-            case EMAIL_VERIFICATION -> "verify your email address";
-            case PASSWORD_RESET -> "reset your password";
-        };
         String body = """
                 Hi %s,
 
                 Your LendMe code to %s is: %s
 
                 It expires in %d minutes. If you did not request this, you can ignore this email.
-                """.formatted(firstName, action, code, ttl.toMinutes());
+                """.formatted(firstName, purpose.action(), code, ttl.toMinutes());
 
-        send(to, subject, body);
+        send(to, purpose.emailSubject(), body);
     }
 
     public void sendPasswordChanged(String to, String firstName) {

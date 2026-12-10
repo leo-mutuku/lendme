@@ -38,9 +38,16 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    @Operation(summary = "Log in with email or phone number and password")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+    @Operation(summary = "Log in, step 1: email or phone number and password",
+            description = "Emails a 6-digit login code. No tokens yet; send the code to /auth/login/verify.")
+    public LoginChallengeResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/login/verify")
+    @Operation(summary = "Log in, step 2: confirm the emailed code", description = "Returns the access and refresh tokens.")
+    public AuthResponse verifyLogin(@Valid @RequestBody VerifyLoginRequest request) {
+        return authService.verifyLogin(request);
     }
 
     @PostMapping("/refresh")

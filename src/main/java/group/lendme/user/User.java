@@ -126,6 +126,14 @@ public class User extends BaseEntity {
         return lockedUntil != null && lockedUntil.isAfter(now);
     }
 
+    /** May this user sign in now? Checked in the order a user should fix the problems. */
+    public AccountAccess accountAccess(Instant now) {
+        if (!enabled) return AccountAccess.DISABLED;
+        if (isLocked(now)) return AccountAccess.LOCKED;
+        if (!emailVerified) return AccountAccess.EMAIL_NOT_VERIFIED;
+        return AccountAccess.ALLOWED;
+    }
+
     /** @return true if this failed attempt caused the account to be locked */
     public boolean recordFailedLogin(int maxAttempts, Duration lockDuration, Instant now) {
         failedLoginAttempts++;

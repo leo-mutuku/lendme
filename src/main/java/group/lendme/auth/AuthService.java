@@ -97,9 +97,13 @@ public class AuthService {
 
     // ---------- login ----------
 
-    /** Failed-attempt counters must be saved even though we throw, so don't roll back on auth errors. */
+    /**
+     * Step 1 of 2: checks the password, then emails a login code.
+     * No tokens are issued until the code is confirmed in {@link #verifyLogin}.
+     * Failed-attempt counters must be saved even though we throw, so don't roll back on auth errors.
+     */
     @Transactional(noRollbackFor = {UnauthorizedException.class, ForbiddenException.class})
-    public AuthResponse login(LoginRequest req) {
+    public LoginChallengeResponse login(LoginRequest req) {
         Instant now = Instant.now();
         Optional<User> found = findByIdentifier(req.identifier());
 
@@ -121,16 +125,37 @@ public class AuthService {
             }
             throw invalidCredentials();
         }
-        if (!user.isEnabled()) {
-            throw new ForbiddenException("ACCOUNT_DISABLED", "This account has been disabled.");
-        }
-        if (!user.isEmailVerified()) {
-            throw new ForbiddenException("EMAIL_NOT_VERIFIED",
-                    "Please verify your email first. Use /api/v1/auth/resend-verification to get a new code.");
-        }
+        ensureAllowed(user, now);
 
+        boolean sent = otpService.issue(user, OtpPurpose.LOGIN) == OtpService.IssueResult.SENT;
+        return LoginChallengeResponse.sentTo(user.getEmail().masked(), sent);
+    }
+
+    /** Step 2 of 2: the emailed code proves the user owns the account's email; returns tokens. */
+    @Transactional
+    public AuthResponse verifyLogin(VerifyLoginRequest req) {
+        Instant now = Instant.now();
+        User user = findByIdentifier(req.identifier())
+                .orElseThrow(() -> new BadRequestException(INVALID_OTP));
+        ensureAllowed(user, now);
+
+        if (!otpService.verify(user, OtpPurpose.LOGIN, req.otp())) {
+            throw new BadRequestException(INVALID_OTP);
+        }
         user.recordSuccessfulLogin(now);
         return toAuthResponse(user);
+    }
+
+    /** Turns the user's own verdict ({@link User#accountAccess}) into the matching API error. */
+    private static void ensureAllowed(User user, Instant now) {
+        switch (user.accountAccess(now)) {
+            case ALLOWED -> { }
+            case DISABLED -> throw new ForbiddenException("ACCOUNT_DISABLED", "This account has been disabled.");
+            case LOCKED -> throw new ForbiddenException("ACCOUNT_LOCKED",
+                    "Too many failed attempts. Try again later or reset your password.");
+            case EMAIL_NOT_VERIFIED -> throw new ForbiddenException("EMAIL_NOT_VERIFIED",
+                    "Please verify your email first. Use /api/v1/auth/resend-verification to get a new code.");
+        }
     }
 
     // ---------- forgot / reset password ----------
@@ -178,12 +203,7 @@ public class AuthService {
         User user = users.findById(userId)
                 .orElseThrow(() -> new UnauthorizedException("INVALID_TOKEN", "Please log in again."));
 
-        if (!user.isEnabled()) {
-            throw new ForbiddenException("ACCOUNT_DISABLED", "This account has been disabled.");
-        }
-        if (user.isLocked(now)) {
-            throw new ForbiddenException("ACCOUNT_LOCKED", "Too many failed attempts. Try again later or reset your password.");
-        }
+        ensureAllowed(user, now);
         if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
             SecurityProperties.Login cfg = props.login();
             if (user.recordFailedLogin(cfg.maxFailedAttempts(), cfg.lockDuration(), now)) {
@@ -213,12 +233,7 @@ public class AuthService {
         User user = users.findById(userId)
                 .orElseThrow(() -> new UnauthorizedException("INVALID_REFRESH_TOKEN", "Please log in again."));
 
-        if (!user.isEnabled()) {
-            throw new ForbiddenException("ACCOUNT_DISABLED", "This account has been disabled.");
-        }
-        if (user.isLocked(Instant.now())) {
-            throw new ForbiddenException("ACCOUNT_LOCKED", "Account is locked. Try again later or reset your password.");
-        }
+        ensureAllowed(user, Instant.now());
         return toAuthResponse(user);
     }
 
