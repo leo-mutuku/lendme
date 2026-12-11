@@ -1,0 +1,56 @@
+@startuml 05-login-and-mode
+!include style.iuml
+title LendMe – Two-step login and choosing the session mode
+
+actor User
+participant "Vue app" as UI
+participant AuthController
+participant "AuthService\n(AuthServiceImpl)" as Auth
+participant OtpService
+participant EmailService
+participant TokenService
+participant RefreshTokenService
+participant "u : User" as U
+
+User -> UI : email/phone + password
+UI -> AuthController : POST /auth/login
+AuthController -> Auth : login(req)
+Auth -> U : accountAccess(now)
+Auth -> OtpService : issue(u, LOGIN)
+OtpService -> EmailService : sendOtp(...)
+Auth --> UI : LoginChallengeResponse (sentTo: "le****@gmail.com")
+
+User -> UI : 6-digit code
+UI -> AuthController : POST /auth/login/verify
+AuthController -> Auth : verifyLogin(req)
+Auth -> OtpService : verify(u, LOGIN, code)
+Auth -> U : defaultMode()
+alt one account type
+  U --> Auth : Optional(BORROWER or LENDER)
+  Auth -> TokenService : issueAccessToken(u, mode)
+  Auth -> RefreshTokenService : issue(u.id, mode)
+  Auth --> UI : AuthResponse (user.mode = mode)
+  UI -> UI : open dashboard of that mode
+else borrower and lender
+  U --> Auth : Optional.empty()
+  Auth -> TokenService : issueAccessToken(u, null)
+  Auth -> RefreshTokenService : issue(u.id, null)
+  Auth --> UI : AuthResponse (user.mode = null)
+  UI -> User : Choose mode page
+  User -> UI : "Lend"
+  UI -> AuthController : POST /auth/mode {mode: LENDER, refreshToken}
+  AuthController -> Auth : chooseMode(userId, req)
+  Auth -> RefreshTokenService : consume(refreshToken)
+  note right : old token is used up,\nso the old session can't\nkeep the old mode
+  Auth -> U : has(LENDER)
+  Auth -> TokenService : issueAccessToken(u, LENDER)
+  Auth -> RefreshTokenService : issue(u.id, LENDER)
+  Auth --> UI : AuthResponse (user.mode = LENDER)
+end
+
+note over UI, AuthController
+  Every later request sends the access token. SecurityConfig turns its
+  "roles" claim into ROLE_* and its "mode" claim into MODE_*:
+  offers and approvals need MODE_LENDER; applying and repaying need MODE_BORROWER.
+end note
+@enduml

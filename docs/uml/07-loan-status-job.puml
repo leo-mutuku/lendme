@@ -1,0 +1,40 @@
+@startuml 07-loan-status-job
+!include style.iuml
+title LendMe – Daily LoanStatusJob (00:05 Africa/Nairobi)
+
+participant "Spring scheduler" as Cron
+participant LoanStatusJob as Job
+participant "LoanService\n(LoanServiceImpl)" as Svc
+participant LoanRepository as Repo
+participant "loan : Loan" as Loan
+participant "state : LoanState" as State
+participant LoanNotifier
+participant EmailService
+
+Cron -> Job : runDaily()
+Job -> Job : today()
+Job -> Svc : checkDueDates(today)
+Svc -> Repo : findOpenLoans()
+Repo --> Svc : ACTIVE and OVERDUE loans
+loop each open loan
+  Svc -> Loan : checkDueDate(today, defaultAfterDays)
+  Loan -> State : checkDueDate(loan, today, defaultAfterDays)
+  alt ActiveState and today > dueDate
+    State -> Loan : setState(new OverdueState())
+  else OverdueState and today > dueDate + defaultAfterDays
+    State -> Loan : setState(new DefaultedState())
+  else nothing due yet
+  end
+  opt status changed
+    Svc ->> LoanNotifier : publish LoanStatusChangedEvent
+    LoanNotifier -> EmailService : sendLoanStatusChanged(borrower, ...)
+    LoanNotifier -> EmailService : sendLoanStatusChanged(lender, ...)
+  end
+end
+Svc --> Job : number of loans changed
+
+note over Job
+  Admins can run the same check for any date:
+  POST /admin/loans/status-check?date=YYYY-MM-DD
+end note
+@enduml

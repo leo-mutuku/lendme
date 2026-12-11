@@ -19,3 +19,7 @@ docker compose logs -f backend
 - Stop: `docker compose down`
 
 The frontend has its own `docker-compose.yml` in the `lendme-frontend` repo.
+
+## Design (UML)
+
+Class, state and sequence diagrams of the code are in [`docs/uml`](docs/uml/README.md).
