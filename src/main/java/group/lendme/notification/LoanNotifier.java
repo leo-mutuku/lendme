@@ -1,4 +1,4 @@
-// Authored by Wilson Mutua (reconstruction and added comments).
+// Authored by Wilson Mutua
 package group.lendme.notification;
 
 import group.lendme.loan.LoanStatusChangedEvent;
