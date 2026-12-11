@@ -1,91 +1,36 @@
+// Authored by Wilson Mutua (reconstruction and added comments).
 package group.lendme.notification;
 
 import group.lendme.auth.otp.OtpPurpose;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.stereotype.Service;
+import group.lendme.loan.LoanStatus;
 
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.LocalDate;
 
 /**
- * Sends transactional emails.
- * If no SMTP host is configured (MAIL_HOST unset), the email is written to the log
- * instead, so registration and password reset can be tested locally.
+ * The emails LendMe sends to users.
+ * Abstraction lets callers request a notice without knowing how it is composed or delivered.
  */
-@Slf4j
-@Service
-public class EmailService {
+public interface EmailService {
 
-    private final ObjectProvider<JavaMailSender> mailSender;
-    private final String mailHost;
-    private final String from;
+    /** A one-time code; the purpose decides the subject and wording. */
+    void sendOtp(String to, String firstName, OtpPurpose purpose, String code, Duration ttl);
 
-    public EmailService(ObjectProvider<JavaMailSender> mailSender,
-                        @Value("${spring.mail.host:}") String mailHost,
-                        @Value("${lendme.mail.from}") String from) {
-        this.mailSender = mailSender;
-        this.mailHost = mailHost;
-        this.from = from;
-    }
+    /** Security notice after a password change. */
+    void sendPasswordChanged(String to, String firstName);
 
-    public void sendOtp(String to, String firstName, OtpPurpose purpose, String code, Duration ttl) {
-        String subject = switch (purpose) {
-            case EMAIL_VERIFICATION -> "Verify your LendMe email";
-            case PASSWORD_RESET -> "Reset your LendMe password";
-        };
-        String action = switch (purpose) {
-            case EMAIL_VERIFICATION -> "verify your email address";
-            case PASSWORD_RESET -> "reset your password";
-        };
-        String body = """
-                Hi %s,
+    /** An admin verified the member's identity; they can now lend. */
+    void sendKycVerified(String to, String firstName);
 
-                Your LendMe code to %s is: %s
+    /** Tells a borrower whether the lender approved or rejected their application. */
+    void sendApplicationDecision(String to, String firstName, String offerTitle,
+                                 boolean approved, String details);
 
-                It expires in %d minutes. If you did not request this, you can ignore this email.
-                """.formatted(firstName, action, code, ttl.toMinutes());
+    /** A loan the user is part of (as borrower or lender) moved to a new status, e.g. OVERDUE. */
+    void sendLoanStatusChanged(String to, String firstName, LoanStatus status, BigDecimal balance, LocalDate dueDate);
 
-        send(to, subject, body);
-    }
-
-    public void sendPasswordChanged(String to, String firstName) {
-        send(to, "Your LendMe password was changed", """
-                Hi %s,
-
-                The password for your LendMe account was just changed and you were signed out
-                on your other devices.
-
-                If this wasn't you, reset your password right away using "Forgot password".
-                """.formatted(firstName));
-    }
-
-    public void sendApplicationDecision(String to, String firstName, String offerTitle,
-                                        boolean approved, String details) {
-        String subject = approved ? "Your LendMe loan application was approved"
-                                  : "Your LendMe loan application was not approved";
-        send(to, subject, """
-                Hi %s,
-
-                Your application to "%s" was %s.
-
-                %s
-                """.formatted(firstName, offerTitle, approved ? "approved" : "not approved", details));
-    }
-
-    private void send(String to, String subject, String body) {
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (mailHost.isBlank() || sender == null) {
-            log.warn("MAIL_HOST not set - email NOT sent. To: {} | Subject: {}\n{}", to, subject, body);
-            return;
-        }
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(from);
-        message.setTo(to);
-        message.setSubject(subject);
-        message.setText(body);
-        sender.send(message);
-    }
+    /** Tells the lender a borrower paid; says so when the payment cleared the loan. */
+    void sendRepaymentReceived(String to, String firstName, String borrowerName, BigDecimal amount, String receipt,
+                               BigDecimal balanceAfter, LoanStatus statusAfter);
 }
