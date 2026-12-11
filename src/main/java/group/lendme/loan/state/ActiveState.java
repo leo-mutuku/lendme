@@ -1,7 +1,9 @@
 package group.lendme.loan.state;
 
+import group.lendme.loan.LoanStatus;
+
 /** Money is out and repayments are expected. */
-final class ActiveState implements LoanState {
+public final class ActiveState implements LoanState {
 
     @Override public LoanStatus status() { return LoanStatus.ACTIVE; }
 

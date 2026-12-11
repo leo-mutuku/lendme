@@ -5,7 +5,7 @@ import group.lendme.common.exception.BusinessRuleException;
 import group.lendme.loan.application.ApplicationStatus;
 import group.lendme.loan.application.LoanApplication;
 import group.lendme.loan.state.LoanState;
-import group.lendme.loan.state.LoanStatus;
+import group.lendme.payment.PaymentReceipt;
 import group.lendme.repayment.Repayment;
 import group.lendme.user.User;
 import jakarta.persistence.*;
@@ -62,6 +62,11 @@ public class Loan extends BaseEntity {
 
     @Column(name = "due_date", nullable = false)
     private LocalDate dueDate;
+
+    @Embedded
+    @AttributeOverride(name = "method", column = @Column(name = "disbursement_method", length = 20))
+    @AttributeOverride(name = "reference", column = @Column(name = "disbursement_reference", length = 30))
+    private PaymentReceipt disbursementReceipt;
 
     /** Stored in the database; the matching LoanState comes from status.state(). */
     @Enumerated(EnumType.STRING)

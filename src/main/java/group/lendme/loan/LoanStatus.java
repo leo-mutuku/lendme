@@ -1,4 +1,10 @@
-package group.lendme.loan.state;
+package group.lendme.loan;
+
+import group.lendme.loan.state.ActiveState;
+import group.lendme.loan.state.CompletedState;
+import group.lendme.loan.state.DefaultedState;
+import group.lendme.loan.state.LoanState;
+import group.lendme.loan.state.OverdueState;
 
 /**
  * States of a real loan - this is what is stored in loans.status.

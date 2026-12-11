@@ -1,7 +1,9 @@
 package group.lendme.loan.state;
 
+import group.lendme.loan.LoanStatus;
+
 /** Past the due date but still repayable. */
-final class OverdueState implements LoanState {
+public final class OverdueState implements LoanState {
 
     @Override public LoanStatus status() { return LoanStatus.OVERDUE; }
 

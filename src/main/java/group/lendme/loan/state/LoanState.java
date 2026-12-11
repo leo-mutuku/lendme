@@ -1,6 +1,7 @@
 package group.lendme.loan.state;
 
 import group.lendme.common.exception.BusinessRuleException;
+import group.lendme.loan.LoanStatus;
 
 /**
  * State pattern: each state answers "which status comes next?" for an action.

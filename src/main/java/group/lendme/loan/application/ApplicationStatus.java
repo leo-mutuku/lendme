@@ -4,6 +4,7 @@ package group.lendme.loan.application;
 public enum ApplicationStatus {
     /** Waiting for the offer's lender to decide. */
     SUBMITTED,
+    UNDER_REVIEW,
     APPROVED,
     REJECTED,
     /** Cancelled by the borrower before a decision. */

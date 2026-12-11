@@ -190,4 +190,10 @@ public class User extends BaseEntity {
     public boolean canBorrow() {
         return enabled;
     }
+
+    public MemberStatus memberStatus() {
+        if (!enabled) return MemberStatus.DISABLED;
+        if (!emailVerified) return MemberStatus.EMAIL_NOT_VERIFIED;
+        return kycVerified ? MemberStatus.VERIFIED : MemberStatus.KYC_PENDING;
+    }
 }
