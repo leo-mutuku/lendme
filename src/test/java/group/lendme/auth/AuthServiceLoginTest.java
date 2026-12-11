@@ -89,14 +89,43 @@ class AuthServiceLoginTest {
     void correctCodeReturnsTokens() {
         Instant later = Instant.now().plusSeconds(900);
         when(otpService.verify(user, OtpPurpose.LOGIN, "123456")).thenReturn(true);
-        when(tokenService.issueAccessToken(user)).thenReturn(new TokenService.AccessToken("access", later));
-        when(refreshTokenService.issue(any())).thenReturn(new RefreshTokenService.IssuedRefreshToken("refresh", later));
+        when(tokenService.issueAccessToken(any(), any())).thenReturn(new TokenService.AccessToken("access", later));
+        when(refreshTokenService.issue(any(), any())).thenReturn(new RefreshTokenService.IssuedRefreshToken("refresh", later));
 
         AuthResponse response = authService.verifyLogin(new VerifyLoginRequest(EMAIL, "123456"));
 
         assertThat(response.accessToken()).isEqualTo("access");
         assertThat(response.refreshToken()).isEqualTo("refresh");
-        assertThat(response.user().accountType()).isEqualTo(AccountType.BORROWER);
+        assertThat(response.user().accountTypes()).containsExactly(AccountType.BORROWER);
         assertThat(user.getLastLoginAt()).isNotNull();
+    }
+
+    @Test
+    void userWithOneAccountTypeLogsStraightIntoThatMode() {
+        Instant later = Instant.now().plusSeconds(900);
+        when(otpService.verify(user, OtpPurpose.LOGIN, "123456")).thenReturn(true);
+        when(tokenService.issueAccessToken(any(), any())).thenReturn(new TokenService.AccessToken("access", later));
+        when(refreshTokenService.issue(any(), any())).thenReturn(new RefreshTokenService.IssuedRefreshToken("refresh", later));
+
+        AuthResponse response = authService.verifyLogin(new VerifyLoginRequest(EMAIL, "123456"));
+
+        assertThat(response.user().mode()).isEqualTo(AccountType.BORROWER);
+        verify(tokenService).issueAccessToken(user, AccountType.BORROWER);
+        verify(refreshTokenService).issue(user.getId(), AccountType.BORROWER);
+    }
+
+    @Test
+    void userWithBothAccountTypesMustChooseAModeAfterLogin() {
+        user.markKycVerified();
+        user.addAccountType(AccountType.LENDER);
+        Instant later = Instant.now().plusSeconds(900);
+        when(otpService.verify(user, OtpPurpose.LOGIN, "123456")).thenReturn(true);
+        when(tokenService.issueAccessToken(any(), any())).thenReturn(new TokenService.AccessToken("access", later));
+        when(refreshTokenService.issue(any(), any())).thenReturn(new RefreshTokenService.IssuedRefreshToken("refresh", later));
+
+        AuthResponse response = authService.verifyLogin(new VerifyLoginRequest(EMAIL, "123456"));
+
+        assertThat(response.user().mode()).isNull();
+        verify(tokenService).issueAccessToken(user, null);
     }
 }

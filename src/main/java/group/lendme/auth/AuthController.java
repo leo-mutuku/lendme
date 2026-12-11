@@ -1,19 +1,25 @@
 package group.lendme.auth;
 
 import group.lendme.auth.dto.*;
+import group.lendme.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/auth") // served at /api/v1/auth (see WebConfig)
 @RequiredArgsConstructor
 @Tag(name = "Authentication", description = "Register, verify email, log in, refresh, log out and reset password")
-@SecurityRequirements() // these endpoints don't need a Bearer token
+@SecurityRequirements() // these endpoints don't need a Bearer token, except /mode
 public class AuthController {
 
     private final AuthService authService;
@@ -48,6 +54,15 @@ public class AuthController {
     @Operation(summary = "Log in, step 2: confirm the emailed code", description = "Returns the access and refresh tokens.")
     public AuthResponse verifyLogin(@Valid @RequestBody VerifyLoginRequest request) {
         return authService.verifyLogin(request);
+    }
+
+    @PostMapping("/mode")
+    @SecurityRequirement(name = OpenApiConfig.BEARER_SCHEME)
+    @Operation(summary = "Act as a borrower or a lender",
+            description = "After login (when the account is both) or to switch later. "
+                    + "Send the current refresh token; returns new tokens for the chosen mode.")
+    public AuthResponse chooseMode(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChooseModeRequest request) {
+        return authService.chooseMode(UUID.fromString(jwt.getSubject()), request);
     }
 
     @PostMapping("/refresh")

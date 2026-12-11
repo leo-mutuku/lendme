@@ -1,6 +1,7 @@
 package group.lendme.user;
 
 import group.lendme.common.entity.BaseEntity;
+import group.lendme.common.exception.BusinessRuleException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -10,11 +11,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
- * A person on LendMe. accountType records what they signed up as (borrower or lender);
- * on each Loan they still take the borrower or lender position.
+ * A person on LendMe. accountTypes says what they may do: borrow, lend, or both.
+ * On each Loan they still take the borrower or lender position.
  *
  * Inheritance:   extends BaseEntity (id, createdAt, updatedAt, version).
  * Encapsulation: no setters; state changes only through business methods.
@@ -39,10 +42,12 @@ public class User extends BaseEntity {
     @Column(name = "id_number", unique = true, length = NationalId.MAX_LENGTH)
     private NationalId idNumber;
 
-    /** The type of account the user has (borrower or lender). */
+    /** Borrower, lender or both. Never empty. Stored in the user_account_types table. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "user_account_types", joinColumns = @JoinColumn(name = "user_id"))
     @Enumerated(EnumType.STRING)
     @Column(name = "account_type", nullable = false, length = 20)
-    private AccountType accountType;
+    private Set<AccountType> accountTypes = new HashSet<>();
 
     /** Optional. Stored lower-case. */
     @Column(name = "email", unique = true)
@@ -81,9 +86,9 @@ public class User extends BaseEntity {
                 PhoneNumber phoneNumber, Email email, String passwordHash) {
         this.firstName = requireText(firstName, "firstName");
         this.lastName = requireText(lastName, "lastName");
-        this.idNumber = java.util.Objects.requireNonNull(idNumber, "idNumber is required");
-        this.accountType = java.util.Objects.requireNonNull(accountType, "accountType is required");
-        this.phoneNumber = java.util.Objects.requireNonNull(phoneNumber, "phoneNumber is required");
+        this.idNumber = Objects.requireNonNull(idNumber, "idNumber is required");
+        this.accountTypes.add(Objects.requireNonNull(accountType, "accountType is required"));
+        this.phoneNumber = Objects.requireNonNull(phoneNumber, "phoneNumber is required");
         this.email = email;                       // optional
         this.passwordHash = requireText(passwordHash, "passwordHash");
         this.roles.add(Role.USER);
@@ -118,6 +123,45 @@ public class User extends BaseEntity {
             throw new IllegalStateException("The USER role cannot be removed; disable the account instead");
         }
         roles.remove(role);
+    }
+
+    // ---------- account types (borrower / lender) ----------
+
+    /** Read-only view; use addAccountType / removeAccountType to change it. */
+    public Set<AccountType> getAccountTypes() {
+        return Collections.unmodifiableSet(accountTypes);
+    }
+
+    public boolean has(AccountType type) {
+        return accountTypes.contains(type);
+    }
+
+    /**
+     * Turns on borrowing or lending. Lending money needs a KYC-verified identity,
+     * so LENDER can only be added after KYC.
+     */
+    public void addAccountType(AccountType type) {
+        Objects.requireNonNull(type, "type is required");
+        if (type == AccountType.LENDER && !kycVerified) {
+            throw new BusinessRuleException("KYC_REQUIRED", "Verify your identity (KYC) before you start lending.");
+        }
+        accountTypes.add(type);
+    }
+
+    /** Turns off borrowing or lending. At least one must stay on. */
+    public void removeAccountType(AccountType type) {
+        if (accountTypes.contains(type) && accountTypes.size() == 1) {
+            throw new BusinessRuleException("LAST_ACCOUNT_TYPE", "You need to keep at least one of borrower or lender.");
+        }
+        accountTypes.remove(type);
+    }
+
+    /**
+     * The mode a new login session starts in: the user's only account type.
+     * Empty when they have both, because then they must choose (see AuthService#chooseMode).
+     */
+    public Optional<AccountType> defaultMode() {
+        return accountTypes.size() == 1 ? Optional.of(accountTypes.iterator().next()) : Optional.empty();
     }
 
     // ---------- login state ----------

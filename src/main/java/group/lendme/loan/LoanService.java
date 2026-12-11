@@ -2,6 +2,7 @@ package group.lendme.loan;
 
 import group.lendme.loan.dto.LoanResponse;
 import group.lendme.loan.dto.RepaymentRequest;
+import group.lendme.user.AccountType;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -13,8 +14,11 @@ import java.util.UUID;
  */
 public interface LoanService {
 
-    /** Loans where the user is the borrower or the lender, newest due date first. */
-    List<LoanResponse> mine(UUID userId);
+    /**
+     * Loans for the session's mode: as BORROWER the money I borrowed, as LENDER the money I lent.
+     * Without a mode (not chosen yet) both. Newest due date first.
+     */
+    List<LoanResponse> mine(UUID userId, AccountType mode);
 
     /** One loan with its repayments. Only its borrower or lender can see it. */
     LoanResponse get(UUID loanId, UUID userId);

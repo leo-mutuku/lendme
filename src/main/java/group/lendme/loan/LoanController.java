@@ -1,7 +1,9 @@
 package group.lendme.loan;
 
+import group.lendme.auth.TokenService;
 import group.lendme.loan.dto.LoanResponse;
 import group.lendme.loan.dto.RepaymentRequest;
+import group.lendme.user.AccountType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -22,9 +24,10 @@ public class LoanController {
     private final LoanService loanService;
 
     @GetMapping("/mine")
-    @Operation(summary = "My loans", description = "Loans where I am the borrower or the lender.")
+    @Operation(summary = "My loans",
+            description = "In borrower mode the loans I took, in lender mode the loans I gave.")
     public List<LoanResponse> mine(@AuthenticationPrincipal Jwt jwt) {
-        return loanService.mine(userId(jwt));
+        return loanService.mine(userId(jwt), AccountType.fromMode(jwt.getClaimAsString(TokenService.MODE_CLAIM)));
     }
 
     @GetMapping("/{loanId}")

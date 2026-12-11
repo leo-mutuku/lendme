@@ -1,5 +1,6 @@
 package group.lendme.auth;
 
+import group.lendme.user.AccountType;
 import group.lendme.user.User;
 
 import java.time.Instant;
@@ -9,7 +10,11 @@ import java.time.Instant;
  */
 public interface TokenService {
 
+    /** Claim holding the session's mode (BORROWER or LENDER). Absent until the user picks one. */
+    String MODE_CLAIM = "mode";
+
     record AccessToken(String value, Instant expiresAt) {}
 
-    AccessToken issueAccessToken(User user);
+    /** @param mode the session's mode, or null if the user still has to choose one */
+    AccessToken issueAccessToken(User user, AccountType mode);
 }

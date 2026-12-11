@@ -48,7 +48,7 @@ class AuthServiceRegisterTest {
         ArgumentCaptor<User> saved = ArgumentCaptor.forClass(User.class);
         verify(users).save(saved.capture());
         assertThat(saved.getValue().getIdNumber()).isEqualTo(new NationalId("12345678"));
-        assertThat(saved.getValue().getAccountType()).isEqualTo(AccountType.LENDER);
+        assertThat(saved.getValue().getAccountTypes()).containsExactly(AccountType.LENDER);
         verify(otpService).issue(saved.getValue(), OtpPurpose.EMAIL_VERIFICATION);
     }
 

@@ -2,6 +2,7 @@ package group.lendme.auth.token;
 
 import group.lendme.common.exception.UnauthorizedException;
 import group.lendme.config.SecurityProperties;
+import group.lendme.user.AccountType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -28,19 +29,19 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
 
     @Transactional
     @Override
-    public IssuedRefreshToken issue(UUID userId) {
+    public IssuedRefreshToken issue(UUID userId, AccountType mode) {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 
         Instant expiresAt = Instant.now().plus(props.jwt().refreshTokenTtl());
-        refreshTokens.save(new RefreshToken(userId, hash(raw), expiresAt));
+        refreshTokens.save(new RefreshToken(userId, hash(raw), expiresAt, mode));
         return new IssuedRefreshToken(raw, expiresAt);
     }
 
     @Transactional(noRollbackFor = UnauthorizedException.class)
     @Override
-    public UUID consume(String rawToken) {
+    public Session consume(String rawToken) {
         Instant now = Instant.now();
         RefreshToken token = refreshTokens.findByTokenHash(hash(rawToken))
                 .orElseThrow(RefreshTokenServiceImpl::invalid);
@@ -55,7 +56,7 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         }
 
         token.rotate(now);
-        return token.getUserId();
+        return new Session(token.getUserId(), token.getMode());
     }
 
     @Transactional

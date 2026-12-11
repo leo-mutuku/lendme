@@ -6,6 +6,7 @@ import group.lendme.loan.dto.LoanResponse;
 import group.lendme.loan.dto.RepaymentRequest;
 import group.lendme.repayment.Repayment;
 import group.lendme.repayment.RepaymentRepository;
+import group.lendme.user.AccountType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -29,8 +30,13 @@ public class LoanServiceImpl implements LoanService {
 
     @Transactional(readOnly = true)
     @Override
-    public List<LoanResponse> mine(UUID userId) {
-        return loans.findAllInvolving(userId).stream()
+    public List<LoanResponse> mine(UUID userId, AccountType mode) {
+        List<Loan> found = mode == null ? loans.findAllInvolving(userId)
+                : switch (mode) {
+                    case BORROWER -> loans.findByBorrowerId(userId);
+                    case LENDER -> loans.findByLenderId(userId);
+                };
+        return found.stream()
                 .sorted(Comparator.comparing(Loan::getDueDate).reversed())
                 .map(LoanResponse::from)
                 .toList();

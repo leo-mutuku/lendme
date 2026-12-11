@@ -1,12 +1,13 @@
 package group.lendme.auth;
 
 import group.lendme.auth.dto.*;
+import group.lendme.user.AccountType;
 
 import java.util.UUID;
 
 /**
  * Account and session use cases: register, verify email, two-step login,
- * password reset and change, refresh and logout.
+ * choosing the session mode, password reset and change, refresh and logout.
  * Controllers depend on this interface; AuthServiceImpl is the implementation.
  */
 public interface AuthService {
@@ -23,8 +24,18 @@ public interface AuthService {
      */
     LoginChallengeResponse login(LoginRequest req);
 
-    /** Step 2 of 2: the emailed code proves the user owns the account's email; returns tokens. */
+    /**
+     * Step 2 of 2: the emailed code proves the user owns the account's email; returns tokens.
+     * A user with one account type is put in that mode. A user with both gets tokens
+     * without a mode (user.mode is null) and must call {@link #chooseMode} next.
+     */
     AuthResponse verifyLogin(VerifyLoginRequest req);
+
+    /**
+     * Act as a borrower or a lender: right after login, or later to switch.
+     * The given refresh token is used up; the response holds new tokens for the chosen mode.
+     */
+    AuthResponse chooseMode(UUID userId, ChooseModeRequest req);
 
     MessageResponse forgotPassword(EmailRequest req);
 
@@ -35,9 +46,9 @@ public interface AuthService {
      * can't be used to guess the password. On success every other session is ended
      * and this one gets fresh tokens.
      */
-    AuthResponse changePassword(UUID userId, ChangePasswordRequest req);
+    AuthResponse changePassword(UUID userId, AccountType mode, ChangePasswordRequest req);
 
-    /** Revocations (and reuse detection) must stick even when we reject the request. */
+    /** New tokens in the same mode. Revocations (and reuse detection) stick even when we reject the request. */
     AuthResponse refresh(RefreshTokenRequest req);
 
     /**

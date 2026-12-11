@@ -1,5 +1,6 @@
 package group.lendme.user;
 
+import group.lendme.common.exception.BusinessRuleException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -19,7 +20,7 @@ class UserTest {
         User user = new User("Jane", "Doe", ID, AccountType.LENDER, PHONE, EMAIL, "hash");
 
         assertThat(user.getIdNumber()).isEqualTo(ID);
-        assertThat(user.getAccountType()).isEqualTo(AccountType.LENDER);
+        assertThat(user.getAccountTypes()).containsExactly(AccountType.LENDER);
         assertThat(user.getRoles()).containsExactly(Role.USER);
     }
 
@@ -35,6 +36,41 @@ class UserTest {
         assertThatThrownBy(() -> new User("Jane", "Doe", ID, null, PHONE, EMAIL, "hash"))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("accountType");
+    }
+
+    @Test
+    void lendingCanOnlyBeTurnedOnAfterKyc() {
+        User user = new User("Jane", "Doe", ID, AccountType.BORROWER, PHONE, EMAIL, "hash");
+
+        assertThatThrownBy(() -> user.addAccountType(AccountType.LENDER))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("KYC");
+
+        user.markKycVerified();
+        user.addAccountType(AccountType.LENDER);
+        assertThat(user.getAccountTypes()).containsExactlyInAnyOrder(AccountType.BORROWER, AccountType.LENDER);
+    }
+
+    @Test
+    void theLastAccountTypeCannotBeRemoved() {
+        User user = new User("Jane", "Doe", ID, AccountType.BORROWER, PHONE, EMAIL, "hash");
+
+        assertThatThrownBy(() -> user.removeAccountType(AccountType.BORROWER))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThat(user.has(AccountType.BORROWER)).isTrue();
+    }
+
+    @Test
+    void defaultModeIsTheOnlyAccountTypeOrNoneWhenBoth() {
+        User user = new User("Jane", "Doe", ID, AccountType.BORROWER, PHONE, EMAIL, "hash");
+        assertThat(user.defaultMode()).contains(AccountType.BORROWER);
+
+        user.markKycVerified();
+        user.addAccountType(AccountType.LENDER);
+        assertThat(user.defaultMode()).isEmpty();
+
+        user.removeAccountType(AccountType.BORROWER);
+        assertThat(user.defaultMode()).contains(AccountType.LENDER);
     }
 
     @Test

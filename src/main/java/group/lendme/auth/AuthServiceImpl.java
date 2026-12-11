@@ -11,6 +11,7 @@ import group.lendme.common.exception.ConflictException;
 import group.lendme.common.exception.ForbiddenException;
 import group.lendme.common.exception.UnauthorizedException;
 import group.lendme.config.SecurityProperties;
+import group.lendme.user.AccountType;
 import group.lendme.user.Email;
 import group.lendme.user.NationalId;
 import group.lendme.user.PhoneNumber;
@@ -84,7 +85,7 @@ public class AuthServiceImpl implements AuthService {
 
         user.markEmailVerified();
         user.recordSuccessfulLogin(Instant.now());
-        return toAuthResponse(user);
+        return toAuthResponse(user, user.defaultMode().orElse(null));
     }
 
     @Transactional
@@ -143,7 +144,27 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException(INVALID_OTP);
         }
         user.recordSuccessfulLogin(now);
-        return toAuthResponse(user);
+        return toAuthResponse(user, user.defaultMode().orElse(null));
+    }
+
+    // ---------- mode (borrower / lender) ----------
+
+    @Transactional(noRollbackFor = {UnauthorizedException.class, ForbiddenException.class})
+    @Override
+    public AuthResponse chooseMode(UUID userId, ChooseModeRequest req) {
+        RefreshTokenService.Session session = refreshTokenService.consume(req.refreshToken());
+        if (!session.userId().equals(userId)) {
+            throw new UnauthorizedException("INVALID_REFRESH_TOKEN", "Please log in again.");
+        }
+        User user = users.findById(userId)
+                .orElseThrow(() -> new UnauthorizedException("INVALID_TOKEN", "Please log in again."));
+        ensureAllowed(user, Instant.now());
+
+        if (!user.has(req.mode())) {
+            throw new BusinessRuleException("ACCOUNT_TYPE_NOT_ENABLED",
+                    "Turn on " + req.mode().name().toLowerCase() + " in your settings first.");
+        }
+        return toAuthResponse(user, req.mode());
     }
 
     /** Turns the user's own verdict ({@link User#accountAccess}) into the matching API error. */
@@ -196,7 +217,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Transactional(noRollbackFor = {BusinessRuleException.class, ForbiddenException.class})
     @Override
-    public AuthResponse changePassword(UUID userId, ChangePasswordRequest req) {
+    public AuthResponse changePassword(UUID userId, AccountType mode, ChangePasswordRequest req) {
         Instant now = Instant.now();
         User user = users.findById(userId)
                 .orElseThrow(() -> new UnauthorizedException("INVALID_TOKEN", "Please log in again."));
@@ -219,7 +240,7 @@ public class AuthServiceImpl implements AuthService {
         if (user.getEmail() != null) {
             emailService.sendPasswordChanged(user.getEmail().value(), user.getFirstName());
         }
-        return toAuthResponse(user);
+        return toAuthResponse(user, mode);
     }
 
     // ---------- refresh / logout ----------
@@ -227,12 +248,16 @@ public class AuthServiceImpl implements AuthService {
     @Transactional(noRollbackFor = {UnauthorizedException.class, ForbiddenException.class})
     @Override
     public AuthResponse refresh(RefreshTokenRequest req) {
-        UUID userId = refreshTokenService.consume(req.refreshToken());
-        User user = users.findById(userId)
+        RefreshTokenService.Session session = refreshTokenService.consume(req.refreshToken());
+        User user = users.findById(session.userId())
                 .orElseThrow(() -> new UnauthorizedException("INVALID_REFRESH_TOKEN", "Please log in again."));
 
         ensureAllowed(user, Instant.now());
-        return toAuthResponse(user);
+        // keep the session's mode, unless that account type was turned off meanwhile
+        AccountType mode = session.mode() != null && user.has(session.mode())
+                ? session.mode()
+                : user.defaultMode().orElse(null);
+        return toAuthResponse(user, mode);
     }
 
     @Transactional
@@ -263,11 +288,11 @@ public class AuthServiceImpl implements AuthService {
         }
     }
 
-    private AuthResponse toAuthResponse(User user) {
-        TokenService.AccessToken access = tokenService.issueAccessToken(user);
-        RefreshTokenService.IssuedRefreshToken refresh = refreshTokenService.issue(user.getId());
+    private AuthResponse toAuthResponse(User user, AccountType mode) {
+        TokenService.AccessToken access = tokenService.issueAccessToken(user, mode);
+        RefreshTokenService.IssuedRefreshToken refresh = refreshTokenService.issue(user.getId(), mode);
         return AuthResponse.bearer(access.value(), access.expiresAt(),
-                refresh.value(), refresh.expiresAt(), UserSummary.from(user));
+                refresh.value(), refresh.expiresAt(), UserSummary.from(user, mode));
     }
 
     private static UnauthorizedException invalidCredentials() {
