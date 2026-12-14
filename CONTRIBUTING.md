@@ -8,7 +8,7 @@ feature/xyz ──PR──► dev ──PR──► main
 ```
 
 - **`main`**: stable, working code only. Protected; nobody pushes to it directly.
-- **`dev`**: where finished features are combined and tested.
+- **`dev`**: w    here finished features are combined and tested.
 - **`feature/...` / `fix/...`**: one short-lived branch per task.
 
 ## One-time setup

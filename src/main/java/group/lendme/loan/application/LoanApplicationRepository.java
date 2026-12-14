@@ -40,10 +40,16 @@ public interface LoanApplicationRepository extends JpaRepository<LoanApplication
                                        @Param("status") ApplicationStatus status,
                                        @Param("offerId") UUID offerId, Pageable pageable);
 
-    boolean existsByApplicantIdAndOfferIdAndStatus(UUID applicantId, UUID offerId, ApplicationStatus status);
-
+    /** For dashboards: e.g. my requests still waiting for a decision. */
     long countByApplicantIdAndStatusIn(UUID applicantId, Collection<ApplicationStatus> statuses);
 
+    /** For dashboards: requests to my offers still waiting for a decision. */
     @EntityGraph(attributePaths = "applicant")
     List<LoanApplication> findByReviewerIdAndStatusIn(UUID lenderId, Collection<ApplicationStatus> statuses);
+
+    /** Every request ever made to my offers (lender's members list). */
+    @EntityGraph(attributePaths = "applicant")
+    List<LoanApplication> findByReviewerId(UUID lenderId);
+
+    boolean existsByApplicantIdAndOfferIdAndStatus(UUID applicantId, UUID offerId, ApplicationStatus status);
 }

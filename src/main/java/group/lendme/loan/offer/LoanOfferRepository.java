@@ -11,10 +11,10 @@ import java.util.UUID;
 
 public interface LoanOfferRepository extends JpaRepository<LoanOffer, UUID>, JpaSpecificationExecutor<LoanOffer> {
 
-    long countByStatus(OfferStatus status);
-
     @EntityGraph(attributePaths = "lender")
     Page<LoanOffer> findByLenderId(UUID lenderId, Pageable pageable);   // "my offers"
+
+    long countByStatus(OfferStatus status);
 
     @Override
     @EntityGraph(attributePaths = "lender")

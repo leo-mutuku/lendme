@@ -1,5 +1,6 @@
 package group.lendme.loan.application;
 
+import group.lendme.payment.PaymentReceipt;
 import group.lendme.common.entity.BaseEntity;
 import group.lendme.common.exception.BusinessRuleException;
 import group.lendme.loan.Loan;
@@ -92,21 +93,30 @@ public class LoanApplication extends BaseEntity {
 
     // ---------- lifecycle ----------
 
+    /** The lender starts looking at the request. Optional: approve/reject also work from SUBMITTED. */
+    public void startReview(User lender) {
+        requireReviewer(lender);
+        if (status != ApplicationStatus.SUBMITTED) {
+            throw invalidState("start a review on");
+        }
+        this.status = ApplicationStatus.UNDER_REVIEW;
+    }
+
     /** The request becomes a loan here, and only here. Takes the money out of the offer's pool. */
-    public Loan approve(User lender, LocalDate startDate) {
-        requireStatus(ApplicationStatus.SUBMITTED);
+    public Loan approve(User lender, LocalDate startDate, PaymentReceipt disbursementReceipt) {
+        requireAwaitingDecision("approve");
         requireReviewer(lender);
         if (!lender.canLend()) {
             throw new BusinessRuleException("LENDER_NOT_ALLOWED", "This account cannot lend");
         }
         offer.allocate(requestedAmount);
         this.status = ApplicationStatus.APPROVED;
-        return Loan.open(this, lender, startDate);
+        return Loan.open(this, lender, startDate, disbursementReceipt);
     }
 
     /** Rejected applications never produce a Loan. */
     public void reject(User lender, String reason) {
-        requireStatus(ApplicationStatus.SUBMITTED);
+        requireAwaitingDecision("reject");
         requireReviewer(lender);
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("A rejection reason is required");
@@ -116,7 +126,9 @@ public class LoanApplication extends BaseEntity {
     }
 
     public void withdraw(User borrower) {
-        requireStatus(ApplicationStatus.SUBMITTED);
+        if (!status.canWithdraw()) {
+            throw invalidState("withdraw");
+        }
         if (!isApplicant(borrower.getId())) {
             throw new BusinessRuleException("NOT_APPLICANT", "Only the applicant can withdraw");
         }
@@ -143,11 +155,15 @@ public class LoanApplication extends BaseEntity {
 
     // ---------- helpers ----------
 
-    private void requireStatus(ApplicationStatus expected) {
-        if (status != expected) {
-            throw new BusinessRuleException("INVALID_APPLICATION_STATE",
-                    "Application must be " + expected + " but is " + status);
+    private void requireAwaitingDecision(String action) {
+        if (!status.awaitsDecision()) {
+            throw invalidState(action);
         }
+    }
+
+    private BusinessRuleException invalidState(String action) {
+        return new BusinessRuleException("INVALID_APPLICATION_STATE",
+                "Cannot " + action + " an application that is " + status);
     }
 
     private void requireReviewer(User lender) {
