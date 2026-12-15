@@ -1,6 +1,8 @@
 package group.lendme.user;
 
 import group.lendme.common.dto.PageResponse;
+import group.lendme.common.exception.ResourceNotFoundException;
+import group.lendme.notification.EmailService;
 import group.lendme.user.dto.MemberResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -8,38 +10,47 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Locale;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
 public class UserAdminServiceImpl implements UserAdminService {
 
     private final UserRepository users;
+    private final EmailService emailService;
 
-    @Override
     @Transactional(readOnly = true)
+    @Override
     public PageResponse<MemberResponse> list(MemberStatus status, String search, Pageable pageable) {
-        Specification<User> filter = Specification.unrestricted();
-        if (status != null) {
-            filter = filter.and((root, query, builder) -> switch (status) {
-                case DISABLED -> builder.isFalse(root.get("enabled"));
-                case EMAIL_NOT_VERIFIED -> builder.and(builder.isTrue(root.get("enabled")),
-                        builder.isFalse(root.get("emailVerified")));
-                case KYC_PENDING -> builder.and(builder.isTrue(root.get("enabled")),
-                        builder.isTrue(root.get("emailVerified")), builder.isFalse(root.get("kycVerified")));
-                case VERIFIED -> builder.and(builder.isTrue(root.get("enabled")),
-                        builder.isTrue(root.get("emailVerified")), builder.isTrue(root.get("kycVerified")));
-            });
-        }
-        if (search != null && !search.isBlank()) {
-            String pattern = "%" + search.trim().toLowerCase(Locale.ROOT) + "%";
-            filter = filter.and((root, query, builder) -> builder.or(
-                    builder.like(builder.lower(root.get("firstName")), pattern),
-                    builder.like(builder.lower(root.get("lastName")), pattern),
-                    builder.like(builder.lower(root.get("email").as(String.class)), pattern),
-                    builder.like(root.get("phoneNumber").as(String.class), pattern),
-                    builder.like(root.get("idNumber"), pattern)));
-        }
+        // null means "no filter" and Specification.allOf doesn't accept nulls
+        Specification<User> filter = Specification.allOf(Stream.of(
+                        UserSpecifications.hasStatus(status),
+                        UserSpecifications.matches(search))
+                .filter(Objects::nonNull)
+                .toList());
         return PageResponse.of(users.findAll(filter, pageable), MemberResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public Map<MemberStatus, Long> countByStatus() {
+        Map<MemberStatus, Long> counts = new EnumMap<>(MemberStatus.class);
+        Arrays.stream(MemberStatus.values())
+                .forEach(status -> counts.put(status, users.count(UserSpecifications.hasStatus(status))));
+        return counts;
+    }
+
+    @Transactional
+    @Override
+    public MemberResponse verifyKyc(UUID userId) {
+        User user = users.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User", userId));
+        user.verifyIdentity();   // the user checks it is waiting for KYC
+        emailService.sendKycVerified(user.getEmail().value(), user.getFirstName());
+        return MemberResponse.from(user);
     }
 }
