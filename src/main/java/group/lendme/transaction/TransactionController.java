@@ -1,3 +1,4 @@
+// LendMe integration authored by Wilson Mutua.
 package group.lendme.transaction;
 
 import group.lendme.auth.TokenService;

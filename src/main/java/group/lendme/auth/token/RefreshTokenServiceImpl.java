@@ -1,3 +1,4 @@
+// LendMe integration authored by Wilson Mutua.
 package group.lendme.auth.token;
 
 import group.lendme.common.exception.UnauthorizedException;

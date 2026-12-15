@@ -1,3 +1,4 @@
+// LendMe integration authored by Wilson Mutua.
 package group.lendme.auth.otp;
 
 import group.lendme.config.SecurityProperties;

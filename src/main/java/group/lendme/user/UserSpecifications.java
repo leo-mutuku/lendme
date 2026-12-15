@@ -1,3 +1,4 @@
+// LendMe integration authored by Wilson Mutua.
 package group.lendme.user;
 
 import org.springframework.data.jpa.domain.Specification;

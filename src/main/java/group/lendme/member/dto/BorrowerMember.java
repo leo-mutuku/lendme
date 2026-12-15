@@ -1,3 +1,4 @@
+// LendMe integration authored by Wilson Mutua.
 package group.lendme.member.dto;
 
 import group.lendme.dashboard.LoanPortfolio;

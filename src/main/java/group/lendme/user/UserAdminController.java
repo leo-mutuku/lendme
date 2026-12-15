@@ -1,3 +1,4 @@
+// LendMe integration authored by Wilson Mutua.
 package group.lendme.user;
 
 import group.lendme.common.dto.PageResponse;

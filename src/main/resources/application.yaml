@@ -38,6 +38,7 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    out-of-order: true # existing dev databases may have applied V15 and V17 already
     baseline-on-migrate: true # needed because your DB already has tables
     baseline-version: 0
 

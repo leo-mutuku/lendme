@@ -1,3 +1,4 @@
+// LendMe integration authored by Wilson Mutua.
 package group.lendme.settings;
 
 import group.lendme.settings.dto.PlatformSettings;

@@ -1,3 +1,4 @@
+// LendMe integration authored by Wilson Mutua.
 package group.lendme.report;
 
 import group.lendme.common.exception.BadRequestException;
