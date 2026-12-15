@@ -17,6 +17,8 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class TokenService {
 
+    public static final String MODE_CLAIM = "mode";
+
     private final JwtEncoder jwtEncoder;
     private final SecurityProperties props;
 
@@ -29,6 +31,7 @@ public class TokenService {
                 .subject(user.getId().toString())
                 .issuedAt(now)
                 .expiresAt(expiresAt)
+                .claim(MODE_CLAIM, user.getAccountType().name())
                 .claim("email", user.getEmail() == null ? "" : user.getEmail().value())
                 .claim("roles", user.getRoles().stream().map(Enum::name).toList())
                 .build();

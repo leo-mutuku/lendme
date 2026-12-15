@@ -26,7 +26,7 @@ public final class TestLoans {
         LoanOffer offer = new LoanOffer(lender, new OfferTerms("Starter loan", "For testing",
                 money(100), money(5000), money(10000), money(10), 1, 12));
         LoanApplication application = new LoanApplication(offer, borrower, money(1000), 6, "School fees", start);
-        Loan loan = application.approve(lender, start);
+        Loan loan = application.approve(lender, start, receipt());
         ReflectionTestUtils.setField(loan, "id", UUID.randomUUID());
         return loan;
     }

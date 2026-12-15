@@ -17,6 +17,10 @@ public record PaymentReceipt(
         reference = method.normalize(reference);
     }
 
+    public static PaymentReceipt mpesa(String reference) {
+        return new PaymentReceipt(PaymentMethod.MPESA, reference);
+    }
+
     @Override
     public String toString() {
         return method.label() + " " + reference;
