@@ -151,16 +151,14 @@
 				<executions>
 					<execution>
 						<goals>
-							<goal>toolchain</goal>
+							<goal>select-jdk-toolchain</goal>
 						</goals>
 					</execution>
 				</executions>
 				<configuration>
-					<toolchains>
-						<jdk>
-							<version>21</version>
-						</jdk>
-					</toolchains>
+					<!-- Uses the current JDK if it is 21, otherwise finds an installed JDK 21.
+					     No per-machine toolchains.xml needed. -->
+					<version>[21,22)</version>
 				</configuration>
 			</plugin>
 		</plugins>

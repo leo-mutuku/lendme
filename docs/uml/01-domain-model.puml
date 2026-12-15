@@ -1,0 +1,246 @@
+@startuml 01-domain-model
+!include style.iuml
+title LendMe – Domain model\n(entities, enums and value objects; JPA entities extend BaseEntity)
+
+package "common" {
+  abstract class BaseEntity <<MappedSuperclass>> {
+    - id : UUID
+    - createdAt : Instant
+    - updatedAt : Instant
+    - version : Long
+    + isNew() : boolean
+  }
+}
+
+package "user" {
+  class User <<Entity>> {
+    - firstName : String
+    - lastName : String
+    - phoneNumber : PhoneNumber
+    - idNumber : NationalId
+    - email : Email
+    - passwordHash : String
+    - accountTypes : Set<AccountType>
+    - roles : Set<Role>
+    - enabled : boolean
+    - kycVerified : boolean
+    - emailVerified : boolean
+    - failedLoginAttempts : int
+    - lockedUntil : Instant
+    --
+    + has(type : AccountType) : boolean
+    + addAccountType(type : AccountType)
+    + removeAccountType(type : AccountType)
+    + defaultMode() : Optional<AccountType>
+    + accountAccess(now : Instant) : AccountAccess
+    + recordFailedLogin(max : int, lock : Duration, now : Instant) : boolean
+    + recordSuccessfulLogin(now : Instant)
+    + markEmailVerified()
+    + markKycVerified()
+    + verifyIdentity()
+    + memberStatus() : MemberStatus
+    + canLend() : boolean
+    + canBorrow() : boolean
+  }
+
+  enum AccountType {
+    BORROWER
+    LENDER
+    + authority() : String
+    + {static} fromMode(claim : String) : AccountType
+  }
+  enum Role {
+    USER
+    ADMIN
+  }
+  enum MemberStatus {
+    EMAIL_NOT_VERIFIED
+    KYC_PENDING
+    VERIFIED
+    DISABLED
+  }
+  enum AccountAccess {
+    ALLOWED
+    DISABLED
+    LOCKED
+    EMAIL_NOT_VERIFIED
+  }
+  class Email <<record, value object>> {
+    + value : String
+    + masked() : String
+  }
+  class PhoneNumber <<record, value object>> {
+    + value : String
+  }
+  class NationalId <<record, value object>> {
+    + value : String
+  }
+}
+
+package "loan.offer" {
+  class LoanOffer <<Entity>> {
+    - title : String
+    - description : String
+    - minAmount : BigDecimal
+    - maxAmount : BigDecimal
+    - totalAmount : BigDecimal
+    - availableAmount : BigDecimal
+    - interestRatePercent : BigDecimal
+    - minTermMonths : int
+    - maxTermMonths : int
+    - status : OfferStatus
+    --
+    + LoanOffer(lender : User, terms : OfferTerms)
+    + update(terms : OfferTerms)
+    + pause()
+    + resume()
+    + close()
+    + requireAcceptable(amount : BigDecimal, termMonths : int)
+    + allocate(amount : BigDecimal)
+    + isOwnedBy(userId : UUID) : boolean
+  }
+  class OfferTerms <<record>> {
+    title, description, minAmount, maxAmount,
+    totalAmount, interestRatePercent,
+    minTermMonths, maxTermMonths
+  }
+  enum OfferStatus {
+    OPEN
+    PAUSED
+    CLOSED
+    EXHAUSTED
+  }
+}
+
+package "loan.application" {
+  class LoanApplication <<Entity>> {
+    - requestedAmount : BigDecimal
+    - termMonths : int
+    - interestRatePercent : BigDecimal
+    - purpose : String
+    - submittedOn : LocalDate
+    - status : ApplicationStatus
+    - rejectionReason : String
+    --
+    + startReview(lender : User)
+    + approve(lender : User, startDate : LocalDate, disbursement : PaymentReceipt) : Loan
+    + reject(lender : User, reason : String)
+    + withdraw(borrower : User)
+    + getInterestAmount() : BigDecimal
+    + getTotalRepayable() : BigDecimal
+  }
+  enum ApplicationStatus {
+    SUBMITTED
+    UNDER_REVIEW
+    APPROVED
+    REJECTED
+    WITHDRAWN
+    + awaitsDecision() : boolean
+    + canWithdraw() : boolean
+  }
+}
+
+package "loan" {
+  class Loan <<Entity>> {
+    - principal : BigDecimal
+    - interestRatePercent : BigDecimal
+    - interestAmount : BigDecimal
+    - balance : BigDecimal
+    - dueDate : LocalDate
+    - status : LoanStatus
+    - disbursementReceipt : PaymentReceipt
+    - state : LoanState <<transient>>
+    --
+    + {static} open(app : LoanApplication, lender : User, start : LocalDate, disbursement : PaymentReceipt) : Loan
+    + recordRepayment(r : Repayment)
+    + checkDueDate(today : LocalDate, defaultAfterDays : int)
+    + isFullyPaid() : boolean
+  }
+  enum LoanStatus {
+    ACTIVE
+    OVERDUE
+    COMPLETED
+    DEFAULTED
+  }
+}
+
+package "repayment" {
+  class Repayment <<Entity>> {
+    - amount : BigDecimal
+    - paidOn : LocalDate
+    - receipt : PaymentReceipt
+  }
+}
+
+package "payment" {
+  class PaymentReceipt <<Embeddable, value object>> {
+    + method : PaymentMethod
+    + reference : String
+    --
+    + {static} mpesa(reference) : PaymentReceipt
+  }
+  enum PaymentMethod {
+    MPESA
+    BANK_TRANSFER
+    CASH
+    --
+    + label() : String
+    + normalize(reference) : String
+  }
+}
+
+BaseEntity <|-- User
+BaseEntity <|-- LoanOffer
+BaseEntity <|-- LoanApplication
+BaseEntity <|-- Loan
+BaseEntity <|-- Repayment
+
+User *-- "1" Email
+User *-- "1" PhoneNumber
+User *-- "1" NationalId
+User --> "1..2" AccountType : accountTypes
+User --> "1..*" Role : roles
+User ..> MemberStatus : memberStatus()
+
+LoanOffer "0..*" --> "1" User : lender >
+LoanOffer ..> OfferTerms : built from
+LoanOffer --> OfferStatus
+
+LoanApplication "0..*" --> "1" LoanOffer : offer >
+LoanApplication "0..*" --> "1" User : applicant (borrower) >
+LoanApplication "0..*" --> "1" User : reviewer (lender) >
+LoanApplication --> ApplicationStatus
+
+Loan "0..1" --> "1" LoanApplication : application >
+Loan "0..*" --> "1" User : borrower >
+Loan "0..*" --> "1" User : lender >
+Loan --> LoanStatus
+Repayment "0..*" --> "1" Loan : loan >
+Loan *-- "1" PaymentReceipt : disbursementReceipt
+Repayment *-- "1" PaymentReceipt : receipt
+PaymentReceipt --> PaymentMethod
+
+note bottom of PaymentMethod
+  Money moves outside LendMe (no gateway).
+  Each method checks its own receipt format
+  (M-Pesa: 10 letters/digits). A receipt can be
+  recorded only once (PaymentReceiptService).
+end note
+
+note right of User
+  <b>Borrower</b> and <b>Lender</b> are not subclasses:
+  one User can be both (accountTypes), and on each
+  LoanApplication / Loan takes the borrower or lender
+  position. A login session acts in one mode at a time.
+end note
+
+note left of MemberStatus
+  verifyIdentity() is refused unless
+  memberStatus() is KYC_PENDING.
+end note
+
+note bottom of LoanApplication
+  approve() is the only place a Loan is created
+  (LoanApplication 1 — 0..1 Loan).
+end note
+@enduml

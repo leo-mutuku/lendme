@@ -1,0 +1,61 @@
+@startuml 03-state-machines
+!include style.iuml
+title LendMe – Lifecycles of LoanOffer, LoanApplication and Loan
+
+state "LoanOffer (OfferStatus)" as Offer {
+  [*] --> OPEN : new LoanOffer(lender, terms)\n[lender.canLend()]
+  OPEN --> PAUSED : pause()
+  PAUSED --> OPEN : resume()
+  OPEN --> EXHAUSTED : allocate() / update()\n[availableAmount < minAmount]
+  EXHAUSTED --> OPEN : update()\n[availableAmount >= minAmount]
+  OPEN --> CLOSED : close()
+  PAUSED --> CLOSED : close()
+  EXHAUSTED --> CLOSED : close()
+  CLOSED --> [*]
+}
+
+state "LoanApplication (ApplicationStatus)" as App {
+  state SUBMITTED
+  state UNDER_REVIEW
+  state APPROVED
+  state REJECTED
+  state WITHDRAWN
+  [*] --> SUBMITTED : new LoanApplication(...)\n[offer OPEN, amount/term in range, not own offer]
+  SUBMITTED --> UNDER_REVIEW : startReview(lender)
+  SUBMITTED --> WITHDRAWN : withdraw(borrower)
+  SUBMITTED --> APPROVED : approve(lender, date)
+  UNDER_REVIEW --> APPROVED : approve(lender, date)
+  SUBMITTED --> REJECTED : reject(lender, reason)
+  UNDER_REVIEW --> REJECTED : reject(lender, reason)
+  APPROVED --> [*] : creates Loan
+  REJECTED --> [*]
+  WITHDRAWN --> [*]
+}
+
+state "Loan (LoanStatus / LoanState)" as LoanSM {
+  state ACTIVE
+  state OVERDUE
+  state COMPLETED
+  state DEFAULTED
+  [*] --> ACTIVE : Loan.open(application, lender, startDate)
+  ACTIVE --> ACTIVE : recordRepayment(r)\n[balance > 0]
+  ACTIVE --> COMPLETED : recordRepayment(r)\n[balance = 0]
+  ACTIVE --> OVERDUE : checkDueDate(today)\n[today > dueDate]
+  OVERDUE --> OVERDUE : recordRepayment(r)\n[balance > 0]
+  OVERDUE --> COMPLETED : recordRepayment(r)\n[balance = 0]
+  OVERDUE --> DEFAULTED : checkDueDate(today)\n[today > dueDate + defaultAfterDays]
+  COMPLETED --> [*]
+  DEFAULTED --> [*]
+}
+
+note right of App
+  Withdraw only from SUBMITTED (canWithdraw()).
+  Approve/reject from SUBMITTED or UNDER_REVIEW
+  (awaitsDecision()); review is optional.
+end note
+note right of LoanSM
+  Any action not shown is refused by the state
+  (INVALID_LOAN_STATE); paying more than the
+  balance is refused (OVERPAYMENT).
+end note
+@enduml

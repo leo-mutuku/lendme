@@ -1,0 +1,189 @@
+@startuml 04-service-layer
+!include style.iuml
+left to right direction
+title LendMe – Layers: controllers depend on service interfaces (Dependency Inversion)
+
+package "Controllers (REST, /api/v1)" {
+  class AuthController
+  class UserController
+  class LoanOfferController
+  class LoanApplicationController
+  class LoanController
+  class LoanAdminController
+  class UserAdminController
+  class TransactionController
+  class DashboardController
+  class LenderMemberController
+  class ReportController
+  class SettingsController
+}
+
+package "Service interfaces" {
+  interface AuthService {
+    + register(req) : MessageResponse
+    + login(req) : LoginChallengeResponse
+    + verifyLogin(req) : AuthResponse
+    + chooseMode(userId, req) : AuthResponse
+    + refresh(req) : AuthResponse
+    + changePassword(userId, mode, req) : AuthResponse
+    + logout(req)
+  }
+  interface UserService {
+    + me(userId, mode) : UserSummary
+    + addAccountType(userId, mode, type) : UserSummary
+    + removeAccountType(userId, mode, type) : UserSummary
+  }
+  interface LoanOfferService {
+    + create(lenderId, req) : OfferResponse
+    + mine(lenderId, page) : PageResponse
+    + pause / resume / close(offerId, userId) : OfferResponse
+  }
+  interface LoanApplicationService {
+    + apply(borrowerId, req) : ApplicationResponse
+    + withdraw(id, borrowerId) : ApplicationResponse
+    + startReview(id, lenderId) : ApplicationResponse
+    + approve(id, lenderId, ApproveRequest) : ApplicationResponse
+    + reject(id, lenderId, reason) : ApplicationResponse
+  }
+  interface LoanService {
+    + mine(userId, mode) : List<LoanResponse>
+    + get(loanId, userId) : LoanResponse
+    + repay(loanId, borrowerId, req) : LoanResponse
+    + checkDueDates(today) : int
+  }
+  interface OtpService {
+    + issue(user, purpose) : IssueResult
+    + verify(user, purpose, code) : boolean
+  }
+  interface TokenService {
+    + issueAccessToken(user, mode) : AccessToken
+  }
+  interface RefreshTokenService {
+    + issue(userId, mode) : IssuedRefreshToken
+    + consume(rawToken) : Session
+    + revoke(rawToken)
+    + revokeAll(userId)
+  }
+  interface EmailService {
+    + sendOtp(...)
+    + sendApplicationDecision(...)
+    + sendLoanStatusChanged(...)
+    + sendRepaymentReceived(...)
+  }
+  interface UserAdminService {
+    + list(status, search, page) : PageResponse
+    + countByStatus() : Map<MemberStatus, Long>
+    + verifyKyc(userId) : MemberResponse
+  }
+  interface TransactionService {
+    + mine(userId, mode) : List<TransactionResponse>
+    + all() : List<TransactionResponse>
+  }
+  interface DashboardService {
+    + forBorrower(userId) : BorrowerDashboard
+    + forLender(userId) : LenderDashboard
+    + forAdmin() : AdminDashboard
+  }
+  interface LenderMemberService {
+    + membersOf(lenderId) : List<BorrowerMember>
+  }
+  interface ReportService {
+    + portfolio(from, to) : PortfolioReport
+  }
+  interface SettingsService {
+    + current() : PlatformSettings
+  }
+  interface PaymentReceiptService {
+    + requireUnused(PaymentReceipt)
+  }
+  interface EmailSender {
+    + send(to, subject, body)
+    + channel() : String
+  }
+}
+
+package "Implementations (@Service)" {
+  class AuthServiceImpl
+  class UserServiceImpl
+  class LoanOfferServiceImpl
+  class LoanApplicationServiceImpl
+  class LoanServiceImpl
+  class OtpServiceImpl
+  class TokenServiceImpl
+  class RefreshTokenServiceImpl
+  class EmailServiceImpl
+  class UserAdminServiceImpl
+  class TransactionServiceImpl
+  class DashboardServiceImpl
+  class LenderMemberServiceImpl
+  class ReportServiceImpl
+  class SettingsServiceImpl
+  class PaymentReceiptServiceImpl
+  class SmtpEmailSender <<used when spring.mail.host is set>>
+  class LogEmailSender <<used when no mail host (dev)>>
+}
+
+package "Observer (Spring events)" {
+  class LoanStatusChangedEvent <<record>>
+  class RepaymentRecordedEvent <<record>>
+  class LoanNotifier <<@TransactionalEventListener>> {
+    + onLoanStatusChanged(e)
+    + onRepaymentRecorded(e)
+  }
+  class LoanStatusJob <<@Scheduled>>
+}
+
+AuthController --> AuthService
+UserController --> UserService
+UserController --> AuthService
+LoanOfferController --> LoanOfferService
+LoanApplicationController --> LoanApplicationService
+LoanController --> LoanService
+LoanAdminController --> LoanService
+LoanStatusJob --> LoanService
+UserAdminController --> UserAdminService
+TransactionController --> TransactionService
+DashboardController --> DashboardService
+LenderMemberController --> LenderMemberService
+ReportController --> ReportService
+SettingsController --> SettingsService
+
+AuthService <|.. AuthServiceImpl
+UserService <|.. UserServiceImpl
+LoanOfferService <|.. LoanOfferServiceImpl
+LoanApplicationService <|.. LoanApplicationServiceImpl
+LoanService <|.. LoanServiceImpl
+OtpService <|.. OtpServiceImpl
+TokenService <|.. TokenServiceImpl
+RefreshTokenService <|.. RefreshTokenServiceImpl
+EmailService <|.. EmailServiceImpl
+UserAdminService <|.. UserAdminServiceImpl
+TransactionService <|.. TransactionServiceImpl
+DashboardService <|.. DashboardServiceImpl
+LenderMemberService <|.. LenderMemberServiceImpl
+ReportService <|.. ReportServiceImpl
+SettingsService <|.. SettingsServiceImpl
+PaymentReceiptService <|.. PaymentReceiptServiceImpl
+EmailSender <|.. SmtpEmailSender
+EmailSender <|.. LogEmailSender
+
+AuthServiceImpl --> OtpService
+AuthServiceImpl --> TokenService
+AuthServiceImpl --> RefreshTokenService
+AuthServiceImpl --> EmailService
+OtpServiceImpl --> EmailService
+LoanApplicationServiceImpl --> EmailService
+EmailServiceImpl --> EmailSender
+UserAdminServiceImpl --> EmailService
+DashboardServiceImpl --> UserAdminService
+DashboardServiceImpl --> TransactionService
+LoanApplicationServiceImpl --> PaymentReceiptService
+LoanServiceImpl --> PaymentReceiptService
+SettingsServiceImpl --> EmailSender : asks channel()
+
+LoanServiceImpl ..> LoanStatusChangedEvent : publishes
+LoanServiceImpl ..> RepaymentRecordedEvent : publishes
+LoanNotifier ..> LoanStatusChangedEvent : listens
+LoanNotifier ..> RepaymentRecordedEvent : listens
+LoanNotifier --> EmailService
+@enduml

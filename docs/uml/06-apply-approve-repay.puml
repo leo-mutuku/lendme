@@ -1,0 +1,59 @@
+@startuml 06-apply-approve-repay
+!include style.iuml
+title LendMe – From application to repayment
+
+actor Borrower
+actor Lender
+participant LoanApplicationController as AppCtl
+participant "LoanApplicationService\n(Impl)" as AppSvc
+participant "app : LoanApplication" as App
+participant "offer : LoanOffer" as Offer
+participant "LoanService\n(LoanServiceImpl)" as LoanSvc
+participant PaymentReceiptService as Receipts
+participant "loan : Loan" as Loan
+participant "state : LoanState" as State
+participant LoanNotifier
+participant EmailService
+
+== Apply (borrower mode) ==
+Borrower -> AppCtl : POST /applications
+AppCtl -> AppSvc : apply(borrowerId, req)
+AppSvc -> App ** : new LoanApplication(offer, borrower, amount, term, purpose, today)
+App -> Offer : requireAcceptable(amount, term)
+AppSvc --> Borrower : SUBMITTED
+
+== Review and approve (lender mode) ==
+Lender -> AppCtl : POST /applications/{id}/review
+AppCtl -> AppSvc : startReview(id, lenderId)
+AppSvc -> App : startReview(lender)
+note right of App : SUBMITTED -> UNDER_REVIEW
+note over Lender : sends the money outside LendMe\n(e.g. M-Pesa) and gets a receipt
+Lender -> AppCtl : POST /applications/{id}/approve {paymentMethod, paymentReference}
+AppCtl -> AppSvc : approve(id, lenderId, req)
+AppSvc -> AppSvc : receipt = new PaymentReceipt(method, reference)
+note right of AppSvc : the method checks the format\n(bad format -> 400)
+AppSvc -> Receipts : requireUnused(receipt)
+note right of Receipts : already recorded -> 409
+AppSvc -> App : approve(lender, today, receipt)
+App -> Offer : allocate(amount)
+App -> Loan ** : Loan.open(app, lender, today, receipt)
+Loan -> State ** : new ActiveState()
+App --> AppSvc : loan
+AppSvc -> EmailService : sendApplicationDecision(...)
+AppSvc --> Lender : APPROVED
+
+== Repay (borrower mode, payment made outside LendMe) ==
+note over Borrower : pays the lender (e.g. M-Pesa)\nand gets a receipt
+Borrower -> LoanSvc : POST /loans/{id}/repayments {amount, paymentMethod, paymentReference}
+LoanSvc -> Receipts : requireUnused(req.receipt())
+LoanSvc -> Loan : recordRepayment(new Repayment(loan, amount, today, receipt))
+Loan -> State : recordRepayment(loan, r)
+State -> Loan : reduceBalance(amount)
+alt balance = 0
+  State -> Loan : setState(new CompletedState())
+end
+LoanSvc ->> LoanNotifier : publish RepaymentRecordedEvent
+note right of LoanNotifier : runs after the\ntransaction commits
+LoanNotifier -> EmailService : sendRepaymentReceived(lender, ..., receipt, ...)
+LoanSvc --> Borrower : LoanResponse (new balance, repayments)
+@enduml

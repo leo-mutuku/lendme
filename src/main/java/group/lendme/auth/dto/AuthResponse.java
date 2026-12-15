@@ -9,10 +9,12 @@ public record AuthResponse(
         Instant expiresAt,
         String refreshToken,
         Instant refreshTokenExpiresAt,
-        UUID userId
+        UUID userId,
+        UserSummary user
 ) {
     public static AuthResponse bearer(String accessToken, Instant expiresAt,
-                                      String refreshToken, Instant refreshTokenExpiresAt, UUID userId) {
-        return new AuthResponse(accessToken, "Bearer", expiresAt, refreshToken, refreshTokenExpiresAt, userId);
+                                      String refreshToken, Instant refreshTokenExpiresAt, UserSummary user) {
+        return new AuthResponse(accessToken, "Bearer", expiresAt, refreshToken, refreshTokenExpiresAt,
+                user.id(), user);
     }
 }

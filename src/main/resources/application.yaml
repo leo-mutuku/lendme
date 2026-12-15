@@ -38,6 +38,7 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    out-of-order: true # existing dev databases may have applied V15 and V17 already
     baseline-on-migrate: true # needed because your DB already has tables
     baseline-version: 0
 
@@ -55,8 +56,23 @@ lendme:
       ttl: 10m
       max-attempts: 5
       resend-cooldown: 60s
+      # Demo accounts that log in without a code (comma-separated). Empty = everyone gets a code.
+      exempt-emails: ${OTP_EXEMPT_EMAILS:}
+    cors:
+      # frontend URLs allowed to call the API from a browser.
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   mail:
     from: ${MAIL_FROM:no-reply@lendme.local}
+  loans:
+    # An overdue loan still unpaid this many days after its due date becomes DEFAULTED.
+    default-after-days: 30
+    # LoanStatusJob: every day at 00:05 (sec min hour day month weekday).
+    status-job-cron: "0 5 0 * * *"
+    zone: Africa/Nairobi
+  demo:
+    # DemoDataSeeder: creates the demo accounts, offers and loans once, when true.
+    seed: ${DEMO_SEED:false}
+    password: ${DEMO_PASSWORD:}
 
   logging:
     level:

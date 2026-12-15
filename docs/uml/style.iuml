@@ -1,0 +1,18 @@
+' Shared look for every LendMe diagram (included with !include style.iuml)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam ArrowColor #1F3A5F
+skinparam ClassBorderColor #1F3A5F
+skinparam ClassBackgroundColor #FFFFFF
+skinparam ClassHeaderBackgroundColor #E8EEF6
+skinparam StateBorderColor #1F3A5F
+skinparam StateBackgroundColor #E8EEF6
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #C9A227
+skinparam SequenceLifeLineBorderColor #1F3A5F
+skinparam ParticipantBackgroundColor #E8EEF6
+skinparam ParticipantBorderColor #1F3A5F
+hide empty members

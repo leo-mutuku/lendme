@@ -1,0 +1,132 @@
+@startuml 08-transactions-and-dashboards
+!include style.iuml
+title LendMe – Transactions, dashboards and a lender's members (read-only views over stored data)
+
+package "loan" {
+  class Loan <<Entity>> {
+    - principal : BigDecimal
+    - balance : BigDecimal
+    - dueDate : LocalDate
+    - status : LoanStatus
+    + getTotalRepayable() : BigDecimal
+  }
+  interface LoanRepository {
+    + findForMode(userId : UUID, mode : AccountType) : List<Loan> <<default>>
+    + findByBorrowerId(userId : UUID) : List<Loan>
+    + findByLenderId(userId : UUID) : List<Loan>
+  }
+}
+package "repayment" {
+  class Repayment <<Entity>> {
+    - amount : BigDecimal
+    - paidOn : LocalDate
+  }
+}
+
+package "transaction" {
+  class Transaction <<record>> {
+    + id : UUID
+    + type : TransactionType
+    + date : LocalDate
+    + amount : BigDecimal
+    + loan : Loan
+    + from : User
+    + to : User
+    + receipt : PaymentReceipt
+    --
+    + {static} disbursementOf(loan : Loan, startDate : LocalDate) : Transaction
+    + {static} of(repayment : Repayment) : Transaction
+    + isIncomingFor(userId : UUID) : boolean
+  }
+  enum TransactionType {
+    DISBURSEMENT
+    REPAYMENT
+  }
+  class TransactionResponse <<record, DTO>> {
+    + direction : Direction
+    + {static} forUser(t : Transaction, userId : UUID) : TransactionResponse
+    + {static} forAdmin(t : Transaction) : TransactionResponse
+  }
+  interface TransactionService
+  class TransactionServiceImpl
+}
+
+package "dashboard" {
+  class LoanPortfolio {
+    - loans : List<Loan>
+    --
+    + count() : int
+    + totalPrincipal() : BigDecimal
+    + outstanding() : BigDecimal
+    + outstandingPrincipal() : BigDecimal
+    + overdueAmount() : BigDecimal
+    + overdueCount() : int
+    + repaid() : BigDecimal
+    + percentRepaid() : int
+    + percentOverdue() : int
+    + onTimeRate() : int
+    + nextDue() : Optional<Loan>
+    + borrowerCount() : long
+    + latest(limit : int) : List<Loan>
+  }
+  interface DashboardService {
+    + forBorrower(userId) : BorrowerDashboard
+    + forLender(userId) : LenderDashboard
+    + forAdmin() : AdminDashboard
+  }
+  class DashboardServiceImpl
+  class BorrowerDashboard <<record, DTO>>
+  class LenderDashboard <<record, DTO>>
+  class AdminDashboard <<record, DTO>>
+}
+
+package "member" {
+  interface LenderMemberService {
+    + membersOf(lenderId : UUID) : List<BorrowerMember>
+  }
+  class LenderMemberServiceImpl
+  class BorrowerMember <<record, DTO>> {
+    + requestsCount : int
+    + requestsAwaiting : long
+    + loansCount : int
+    + outstanding : BigDecimal
+    + standing : LoanStatus
+    + {static} of(member : User, requests : List<LoanApplication>, loans : LoanPortfolio) : BorrowerMember
+  }
+}
+
+Transaction --> TransactionType
+Transaction ..> Loan : DISBURSEMENT\n(lender → borrower)
+Transaction ..> Repayment : REPAYMENT\n(borrower → lender)
+Repayment "0..*" --> "1" Loan
+TransactionResponse ..> Transaction : from
+TransactionService <|.. TransactionServiceImpl
+TransactionServiceImpl --> LoanRepository
+TransactionServiceImpl ..> Transaction : builds
+
+LoanPortfolio o-- "0..*" Loan
+DashboardService <|.. DashboardServiceImpl
+DashboardServiceImpl ..> LoanPortfolio : creates
+DashboardServiceImpl --> LoanRepository
+DashboardServiceImpl --> TransactionService
+DashboardServiceImpl ..> BorrowerDashboard
+DashboardServiceImpl ..> LenderDashboard
+DashboardServiceImpl ..> AdminDashboard
+
+LenderMemberService <|.. LenderMemberServiceImpl
+LenderMemberServiceImpl --> LoanRepository
+LenderMemberServiceImpl ..> LoanPortfolio : one per member
+LenderMemberServiceImpl ..> BorrowerMember : builds
+BorrowerMember ..> LoanPortfolio : figures from
+
+note bottom of Transaction
+  Not a table: a transaction is worked out from
+  what is stored (each Loan is a disbursement,
+  each Repayment a repayment). Payments are simulated.
+end note
+note right of LoanPortfolio
+  The dashboards only choose the loans
+  (a borrower's, a lender's, or all);
+  the portfolio does every calculation.
+end note
+@enduml

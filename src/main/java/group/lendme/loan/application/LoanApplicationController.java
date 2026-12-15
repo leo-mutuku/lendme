@@ -1,5 +1,6 @@
 package group.lendme.loan.application;
 
+import group.lendme.loan.application.dto.ApproveRequest;
 import group.lendme.common.dto.PageResponse;
 import group.lendme.loan.application.dto.ApplicationResponse;
 import group.lendme.loan.application.dto.ApplyRequest;
@@ -65,11 +66,20 @@ public class LoanApplicationController {
         return applicationService.received(userId(jwt), status, offerId, newestFirst(page, size));
     }
 
+    @PostMapping("/{applicationId}/review")
+    @Operation(summary = "Start reviewing (optional)",
+            description = "Marks the application UNDER_REVIEW. The borrower can no longer withdraw it.")
+    public ApplicationResponse startReview(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID applicationId) {
+        return applicationService.startReview(applicationId, userId(jwt));
+    }
+
     @PostMapping("/{applicationId}/approve")
     @Operation(summary = "Approve (creates the loan)",
-            description = "Takes the amount out of the offer's pool. Fails if not enough is left.")
-    public ApplicationResponse approve(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID applicationId) {
-        return applicationService.approve(applicationId, userId(jwt));
+            description = "Send the money first (e.g. by M-Pesa), then approve with its receipt. "
+                    + "Takes the amount out of the offer's pool; a receipt can be used only once.")
+    public ApplicationResponse approve(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID applicationId,
+                                       @Valid @RequestBody ApproveRequest request) {
+        return applicationService.approve(applicationId, userId(jwt), request);
     }
 
     @PostMapping("/{applicationId}/reject")

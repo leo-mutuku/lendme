@@ -1,0 +1,98 @@
+@startuml 02-loan-state-pattern
+!include style.iuml
+title LendMe – Loan State pattern (GoF State) and LoanStatusJob
+
+class Loan <<Context>> {
+  - status : LoanStatus
+  - state : LoanState
+  --
+  + recordRepayment(r : Repayment)
+  + markOverdue()
+  + markDefaulted()
+  + checkDueDate(today : LocalDate, defaultAfterDays : int)
+  + isFullyPaid() : boolean
+  ~ setState(newState : LoanState)
+  ~ reduceBalance(amount : BigDecimal)
+  - restoreState() <<@PostLoad>>
+}
+
+interface LoanState <<State>> {
+  + status() : LoanStatus
+  + recordRepayment(loan : Loan, r : Repayment)
+  + markOverdue(loan : Loan)
+  + markDefaulted(loan : Loan)
+  + checkDueDate(loan : Loan, today : LocalDate, defaultAfterDays : int)
+}
+note right of LoanState
+  Default methods refuse the action
+  (INVALID_LOAN_STATE); each state
+  overrides only what it allows.
+end note
+
+class ActiveState {
+  + status() : LoanStatus
+  + recordRepayment(loan, r)
+  + markOverdue(loan)
+  + checkDueDate(loan, today, days)
+}
+class OverdueState {
+  + status() : LoanStatus
+  + recordRepayment(loan, r)
+  + markDefaulted(loan)
+  + checkDueDate(loan, today, days)
+}
+class CompletedState {
+  + status() : LoanStatus
+}
+class DefaultedState {
+  + status() : LoanStatus
+}
+
+enum LoanStatus {
+  ACTIVE
+  OVERDUE
+  COMPLETED
+  DEFAULTED
+  + isOpen() : boolean
+  ~ toState() : LoanState
+}
+
+class LoanStatusJob <<@Component, scheduled>> {
+  - loanService : LoanService
+  - props : LoanProperties
+  + runDaily() <<@Scheduled cron>>
+  + run(today : LocalDate) : int
+  + today() : LocalDate
+}
+interface LoanService {
+  + checkDueDates(today : LocalDate) : int
+}
+class LoanProperties <<record>> {
+  + defaultAfterDays : int
+  + statusJobCron : String
+  + zone : ZoneId
+}
+
+Loan o-> "1" LoanState : state
+LoanState <|.. ActiveState
+LoanState <|.. OverdueState
+LoanState <|.. CompletedState
+LoanState <|.. DefaultedState
+Loan --> LoanStatus : status
+LoanStatus ..> LoanState : toState()
+
+ActiveState ..> OverdueState : <<creates>>
+ActiveState ..> CompletedState : <<creates>>
+OverdueState ..> DefaultedState : <<creates>>
+OverdueState ..> CompletedState : <<creates>>
+
+LoanStatusJob --> LoanService
+LoanStatusJob --> LoanProperties
+LoanService ..> Loan : checkDueDate() on\nevery open loan
+
+note bottom of Loan
+  Loan.checkDueDate(...) { state.checkDueDate(this, ...); }
+  States switch the loan with loan.setState(new OverdueState()).
+  setState also updates the persisted status column.
+end note
+@enduml
