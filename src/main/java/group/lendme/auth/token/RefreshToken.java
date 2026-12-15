@@ -1,8 +1,11 @@
 package group.lendme.auth.token;
 
 import group.lendme.common.entity.BaseEntity;
+import group.lendme.user.AccountType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -15,6 +18,7 @@ import java.util.UUID;
 /**
  * A long-lived token used only to get new access tokens.
  * Only its SHA-256 hash is stored. Each use revokes it and issues a new one (rotation).
+ * It remembers the session's mode (borrower or lender) so a refresh keeps it.
  */
 @Getter
 @Entity
@@ -38,10 +42,16 @@ public class RefreshToken extends BaseEntity {
     @Column(name = "rotated", nullable = false)
     private boolean rotated;
 
-    public RefreshToken(UUID userId, String tokenHash, Instant expiresAt) {
+    /** Null while a user with both account types hasn't chosen a mode yet. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "mode", updatable = false, length = 20)
+    private AccountType mode;
+
+    public RefreshToken(UUID userId, String tokenHash, Instant expiresAt, AccountType mode) {
         this.userId = Objects.requireNonNull(userId);
         this.tokenHash = Objects.requireNonNull(tokenHash);
         this.expiresAt = Objects.requireNonNull(expiresAt);
+        this.mode = mode;
     }
 
     public boolean isRevoked() {

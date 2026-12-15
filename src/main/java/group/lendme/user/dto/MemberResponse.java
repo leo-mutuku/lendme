@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/** A member as listed for admins. */
 public record MemberResponse(
         UUID id,
         String firstName,
@@ -28,8 +29,8 @@ public record MemberResponse(
                 user.getLastName(),
                 user.getEmail() == null ? null : user.getEmail().value(),
                 user.getPhoneNumber().value(),
-                user.getIdNumber(),
-                List.of(user.getAccountType()),
+                user.getIdNumber() == null ? null : user.getIdNumber().value(),
+                user.getAccountTypes().stream().sorted().toList(),
                 user.getRoles().stream().map(Enum::name).sorted().toList(),
                 user.memberStatus(),
                 user.getCreatedAt(),

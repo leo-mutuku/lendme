@@ -1,6 +1,7 @@
 package group.lendme.config;
 
 
+import group.lendme.user.Email;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -37,9 +38,24 @@ public record SecurityProperties(
             @NotNull Duration lockDuration
     ) {}
 
+    /**
+     * @param exemptEmails demo/test accounts that log in without an emailed code. Empty by default;
+     *                     set OTP_EXEMPT_EMAILS only on machines used for demos, never in production.
+     */
     public record Otp(
             @NotNull Duration ttl,
             @Min(1) int maxAttempts,
-            @NotNull Duration resendCooldown
-    ) {}
+            @NotNull Duration resendCooldown,
+            List<String> exemptEmails
+    ) {
+        public Otp {
+            exemptEmails = exemptEmails == null ? List.of()
+                    : exemptEmails.stream().map(String::trim).filter(e -> !e.isEmpty()).map(String::toLowerCase).toList();
+        }
+
+        /** Information expert: the OTP settings decide who skips the login code. */
+        public boolean isExempt(Email email) {
+            return email != null && exemptEmails.contains(email.value().toLowerCase());
+        }
+    }
 }
