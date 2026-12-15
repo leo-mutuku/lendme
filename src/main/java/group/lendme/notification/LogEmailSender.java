@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.notification;
 
 import lombok.extern.slf4j.Slf4j;
@@ -18,6 +19,7 @@ public class LogEmailSender implements EmailSender {
         return "Not sent: written to the server log (development)";
     }
 
+    // Polymorphism lets the caller use the same send operation in development.
     @Override
     public void send(String to, String subject, String body) {
         log.warn("MAIL_HOST not set - email NOT sent. To: {} | Subject: {}\n{}", to, subject, body);

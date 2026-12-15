@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.dashboard;
 
 import group.lendme.loan.Loan;
@@ -30,6 +31,7 @@ class LoanPortfolioTest {
 
     @Test
     void addsUpWhatWasLentRepaidAndStillOwed() {
+        // Encapsulation lets the loan update its balance and status through domain operations.
         Loan partlyRepaid = TestLoans.openLoan(START);
         partlyRepaid.recordRepayment(new Repayment(partlyRepaid, money(550), START.plusDays(10), TestLoans.receipt()));
         Loan overdue = TestLoans.openLoan(START.plusMonths(1));

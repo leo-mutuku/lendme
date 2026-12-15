@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.dashboard;
 
 import group.lendme.dashboard.dto.AdminDashboard;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
+// Single responsibility keeps dashboard assembly here and portfolio arithmetic in LoanPortfolio.
 @Service
 @RequiredArgsConstructor
 public class DashboardServiceImpl implements DashboardService {

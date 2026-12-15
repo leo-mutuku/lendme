@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.dashboard.dto;
 
 import group.lendme.loan.Loan;
@@ -17,6 +18,7 @@ public record LoanRow(
         LocalDate dueDate,
         LoanStatus status
 ) {
+    // Abstraction lets callers choose a viewpoint without looking up the other party.
     public static LoanRow forBorrower(Loan loan) {
         return of(loan, loan.getLender().getFullName());
     }

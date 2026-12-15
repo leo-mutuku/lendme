@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.notification;
 
 /**
@@ -5,6 +6,7 @@ package group.lendme.notification;
  *
  * Two implementations, chosen by configuration (polymorphism instead of an if):
  * SmtpEmailSender when MAIL_HOST is set, LogEmailSender otherwise.
+ * The open/closed principle lets another channel implement this contract without changing email templates.
  */
 public interface EmailSender {
 

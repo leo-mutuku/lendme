@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.dashboard.dto;
 
 import java.math.BigDecimal;

@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.notification;
 
 import group.lendme.auth.otp.OtpPurpose;
@@ -9,6 +10,7 @@ import java.time.LocalDate;
 
 /**
  * The emails LendMe sends to users.
+ * Abstraction lets callers request a notice without knowing how it is composed or delivered.
  */
 public interface EmailService {
 

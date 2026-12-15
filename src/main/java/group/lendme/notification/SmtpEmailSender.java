@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.notification;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnExpression("'${spring.mail.host:}' != ''")
 public class SmtpEmailSender implements EmailSender {
 
+    // Encapsulation keeps SMTP configuration and the mail client inside this sender.
     private final JavaMailSender mailSender;
     private final String from;
 

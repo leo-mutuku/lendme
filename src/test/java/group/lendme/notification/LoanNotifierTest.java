@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.notification;
 
 import group.lendme.loan.LoanStatus;
@@ -16,6 +17,7 @@ import static org.mockito.Mockito.*;
 
 class LoanNotifierTest {
 
+    // Dependency inversion lets these tests observe the notices through the EmailService contract.
     private final EmailService emailService = mock(EmailService.class);
     private final LoanNotifier notifier = new LoanNotifier(emailService);
 

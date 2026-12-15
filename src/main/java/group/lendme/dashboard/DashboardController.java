@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.dashboard;
 
 import group.lendme.dashboard.dto.AdminDashboard;
@@ -16,6 +17,7 @@ import java.util.UUID;
 /**
  * Overview page figures. Served at /api/v1. SecurityConfig requires borrower mode for
  * /dashboard/borrower, lender mode for /dashboard/lender, and ADMIN for /admin/**.
+ * Single responsibility keeps HTTP handling here and dashboard calculations in the service.
  */
 @RestController
 @RequiredArgsConstructor

@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.notification;
 
 import group.lendme.loan.LoanStatusChangedEvent;
@@ -14,6 +15,7 @@ import java.util.stream.Stream;
  * Observer: emails people about things that happen to their loans.
  * Listeners run after the transaction commits, so nothing is sent for a change
  * that was rolled back. A failed email is logged and never undoes the change.
+ * Single responsibility keeps recipient selection here and message composition in EmailService.
  */
 @Slf4j
 @Component

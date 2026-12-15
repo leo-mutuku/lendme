@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.dashboard;
 
 import group.lendme.loan.Loan;
@@ -25,6 +26,7 @@ public final class LoanPortfolio {
     private final List<Loan> loans;
 
     public LoanPortfolio(List<Loan> loans) {
+        // Encapsulation fixes portfolio membership even if the caller edits the original list.
         this.loans = List.copyOf(loans);
     }
 

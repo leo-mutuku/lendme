@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.notification;
 
 import group.lendme.auth.otp.OtpPurpose;
@@ -13,11 +14,13 @@ import java.time.LocalDate;
  * Writes the text of each email and hands it to an EmailSender.
  * It does not know whether the email goes out by SMTP or to the log:
  * that depends on which EmailSender Spring injects.
+ * Single responsibility keeps message wording separate from delivery.
  */
 @Service
 @RequiredArgsConstructor
 public class EmailServiceImpl implements EmailService {
 
+    // Dependency inversion keeps message composition independent of the delivery channel.
     private final EmailSender sender;
 
     @Override

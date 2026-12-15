@@ -1,3 +1,4 @@
+// Authored by Wilson Mutua
 package group.lendme.notification;
 
 import group.lendme.auth.otp.OtpPurpose;
