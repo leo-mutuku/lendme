@@ -35,3 +35,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Maven toolchains: machine-specific JDK paths, keep local ###
+.mvn/toolchains.xml

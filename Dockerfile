@@ -2,13 +2,9 @@
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 
-# The repo's .mvn/toolchains.xml points at a JDK on a developer machine;
-# inside the image, point it at this image's JDK instead.
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
-RUN printf '<toolchains><toolchain><type>jdk</type><provides><version>21</version></provides><configuration><jdkHome>%s</jdkHome></configuration></toolchain></toolchains>' \
-        "$JAVA_HOME" > .mvn/toolchains.xml \
- && chmod +x mvnw \
+RUN chmod +x mvnw \
  && ./mvnw -B -q dependency:go-offline
 
 # Sources last, so changing code doesn't re-download dependencies.
