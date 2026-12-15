@@ -9,6 +9,7 @@ participant "LoanApplicationService\n(Impl)" as AppSvc
 participant "app : LoanApplication" as App
 participant "offer : LoanOffer" as Offer
 participant "LoanService\n(LoanServiceImpl)" as LoanSvc
+participant PaymentReceiptService as Receipts
 participant "loan : Loan" as Loan
 participant "state : LoanState" as State
 participant LoanNotifier
@@ -26,19 +27,26 @@ Lender -> AppCtl : POST /applications/{id}/review
 AppCtl -> AppSvc : startReview(id, lenderId)
 AppSvc -> App : startReview(lender)
 note right of App : SUBMITTED -> UNDER_REVIEW
-Lender -> AppCtl : POST /applications/{id}/approve
-AppCtl -> AppSvc : approve(id, lenderId)
-AppSvc -> App : approve(lender, today)
+note over Lender : sends the money outside LendMe\n(e.g. M-Pesa) and gets a receipt
+Lender -> AppCtl : POST /applications/{id}/approve {paymentMethod, paymentReference}
+AppCtl -> AppSvc : approve(id, lenderId, req)
+AppSvc -> AppSvc : receipt = new PaymentReceipt(method, reference)
+note right of AppSvc : the method checks the format\n(bad format -> 400)
+AppSvc -> Receipts : requireUnused(receipt)
+note right of Receipts : already recorded -> 409
+AppSvc -> App : approve(lender, today, receipt)
 App -> Offer : allocate(amount)
-App -> Loan ** : Loan.open(app, lender, today)
+App -> Loan ** : Loan.open(app, lender, today, receipt)
 Loan -> State ** : new ActiveState()
 App --> AppSvc : loan
 AppSvc -> EmailService : sendApplicationDecision(...)
 AppSvc --> Lender : APPROVED
 
-== Repay (borrower mode, simulated payment) ==
-Borrower -> LoanSvc : POST /loans/{id}/repayments  repay(loanId, borrowerId, req)
-LoanSvc -> Loan : recordRepayment(new Repayment(loan, amount, today))
+== Repay (borrower mode, payment made outside LendMe) ==
+note over Borrower : pays the lender (e.g. M-Pesa)\nand gets a receipt
+Borrower -> LoanSvc : POST /loans/{id}/repayments {amount, paymentMethod, paymentReference}
+LoanSvc -> Receipts : requireUnused(req.receipt())
+LoanSvc -> Loan : recordRepayment(new Repayment(loan, amount, today, receipt))
 Loan -> State : recordRepayment(loan, r)
 State -> Loan : reduceBalance(amount)
 alt balance = 0
@@ -46,6 +54,6 @@ alt balance = 0
 end
 LoanSvc ->> LoanNotifier : publish RepaymentRecordedEvent
 note right of LoanNotifier : runs after the\ntransaction commits
-LoanNotifier -> EmailService : sendRepaymentReceived(lender, ...)
+LoanNotifier -> EmailService : sendRepaymentReceived(lender, ..., receipt, ...)
 LoanSvc --> Borrower : LoanResponse (new balance, repayments)
 @enduml

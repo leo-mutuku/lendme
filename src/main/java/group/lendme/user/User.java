@@ -234,6 +234,27 @@ public class User extends BaseEntity {
         this.kycVerified = true;
     }
 
+    /**
+     * An admin confirms the member's identity (KYC), which lets them lend.
+     * Only a member who is waiting for it can be verified: enabled, email confirmed, not yet verified.
+     */
+    public void verifyIdentity() {
+        MemberStatus status = memberStatus();
+        if (status != MemberStatus.KYC_PENDING) {
+            throw new BusinessRuleException("NOT_AWAITING_KYC",
+                    "Only members waiting for verification can be verified (this one is " + status + ").");
+        }
+        markKycVerified();
+    }
+
+    /** Where this member stands; UserSpecifications#hasStatus filters with the same rules. */
+    public MemberStatus memberStatus() {
+        if (!enabled) return MemberStatus.DISABLED;
+        if (!emailVerified) return MemberStatus.EMAIL_NOT_VERIFIED;
+        if (!kycVerified) return MemberStatus.KYC_PENDING;
+        return MemberStatus.VERIFIED;
+    }
+
     /** Any active, verified user may lend. Borrowing and lending are not roles. */
     public boolean canLend() {
         return enabled && kycVerified;

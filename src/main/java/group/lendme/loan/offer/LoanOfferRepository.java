@@ -14,6 +14,8 @@ public interface LoanOfferRepository extends JpaRepository<LoanOffer, UUID>, Jpa
     @EntityGraph(attributePaths = "lender")
     Page<LoanOffer> findByLenderId(UUID lenderId, Pageable pageable);   // "my offers"
 
+    long countByStatus(OfferStatus status);
+
     @Override
     @EntityGraph(attributePaths = "lender")
     Page<LoanOffer> findAll(Specification<LoanOffer> spec, Pageable pageable);

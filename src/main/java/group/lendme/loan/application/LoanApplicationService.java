@@ -1,5 +1,6 @@
 package group.lendme.loan.application;
 
+import group.lendme.loan.application.dto.ApproveRequest;
 import group.lendme.common.dto.PageResponse;
 import group.lendme.loan.application.dto.ApplicationResponse;
 import group.lendme.loan.application.dto.ApplyRequest;
@@ -25,7 +26,8 @@ public interface LoanApplicationService {
     /** The offer's lender marks the application UNDER_REVIEW; the borrower can no longer withdraw. */
     ApplicationResponse startReview(UUID applicationId, UUID lenderId);
 
-    ApplicationResponse approve(UUID applicationId, UUID lenderId);
+    /** The lender has sent the money (e.g. by M-Pesa) and records its receipt; the loan starts today. */
+    ApplicationResponse approve(UUID applicationId, UUID lenderId, ApproveRequest req);
 
     ApplicationResponse reject(UUID applicationId, UUID lenderId, String reason);
 

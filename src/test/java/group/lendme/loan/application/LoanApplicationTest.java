@@ -55,7 +55,7 @@ class LoanApplicationTest {
 
     @Test
     void reviewIsOptionalApproveWorksFromSubmitted() {
-        Loan loan = application.approve(lender, TODAY);
+        Loan loan = application.approve(lender, TODAY, TestLoans.receipt());
         assertThat(application.getStatus()).isEqualTo(ApplicationStatus.APPROVED);
         assertThat(loan.getStatus()).isEqualTo(LoanStatus.ACTIVE);
     }
@@ -63,7 +63,7 @@ class LoanApplicationTest {
     @Test
     void canApproveAfterReview() {
         application.startReview(lender);
-        application.approve(lender, TODAY);
+        application.approve(lender, TODAY, TestLoans.receipt());
         assertThat(application.getStatus()).isEqualTo(ApplicationStatus.APPROVED);
     }
 
@@ -90,7 +90,7 @@ class LoanApplicationTest {
     void decidedApplicationsAreFinal() {
         application.reject(lender, "Income too low");
         assertRefused(() -> application.startReview(lender), "INVALID_APPLICATION_STATE");
-        assertRefused(() -> application.approve(lender, TODAY), "INVALID_APPLICATION_STATE");
+        assertRefused(() -> application.approve(lender, TODAY, TestLoans.receipt()), "INVALID_APPLICATION_STATE");
         assertRefused(() -> application.withdraw(borrower), "INVALID_APPLICATION_STATE");
     }
 

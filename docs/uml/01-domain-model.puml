@@ -37,6 +37,8 @@ package "user" {
     + recordSuccessfulLogin(now : Instant)
     + markEmailVerified()
     + markKycVerified()
+    + verifyIdentity()
+    + memberStatus() : MemberStatus
     + canLend() : boolean
     + canBorrow() : boolean
   }
@@ -50,6 +52,12 @@ package "user" {
   enum Role {
     USER
     ADMIN
+  }
+  enum MemberStatus {
+    EMAIL_NOT_VERIFIED
+    KYC_PENDING
+    VERIFIED
+    DISABLED
   }
   enum AccountAccess {
     ALLOWED
@@ -115,7 +123,7 @@ package "loan.application" {
     - rejectionReason : String
     --
     + startReview(lender : User)
-    + approve(lender : User, startDate : LocalDate) : Loan
+    + approve(lender : User, startDate : LocalDate, disbursement : PaymentReceipt) : Loan
     + reject(lender : User, reason : String)
     + withdraw(borrower : User)
     + getInterestAmount() : BigDecimal
@@ -140,9 +148,10 @@ package "loan" {
     - balance : BigDecimal
     - dueDate : LocalDate
     - status : LoanStatus
+    - disbursementReceipt : PaymentReceipt
     - state : LoanState <<transient>>
     --
-    + {static} open(app : LoanApplication, lender : User, start : LocalDate) : Loan
+    + {static} open(app : LoanApplication, lender : User, start : LocalDate, disbursement : PaymentReceipt) : Loan
     + recordRepayment(r : Repayment)
     + checkDueDate(today : LocalDate, defaultAfterDays : int)
     + isFullyPaid() : boolean
@@ -159,6 +168,24 @@ package "repayment" {
   class Repayment <<Entity>> {
     - amount : BigDecimal
     - paidOn : LocalDate
+    - receipt : PaymentReceipt
+  }
+}
+
+package "payment" {
+  class PaymentReceipt <<Embeddable, value object>> {
+    + method : PaymentMethod
+    + reference : String
+    --
+    + {static} mpesa(reference) : PaymentReceipt
+  }
+  enum PaymentMethod {
+    MPESA
+    BANK_TRANSFER
+    CASH
+    --
+    + label() : String
+    + normalize(reference) : String
   }
 }
 
@@ -173,6 +200,7 @@ User *-- "1" PhoneNumber
 User *-- "1" NationalId
 User --> "1..2" AccountType : accountTypes
 User --> "1..*" Role : roles
+User ..> MemberStatus : memberStatus()
 
 LoanOffer "0..*" --> "1" User : lender >
 LoanOffer ..> OfferTerms : built from
@@ -188,12 +216,27 @@ Loan "0..*" --> "1" User : borrower >
 Loan "0..*" --> "1" User : lender >
 Loan --> LoanStatus
 Repayment "0..*" --> "1" Loan : loan >
+Loan *-- "1" PaymentReceipt : disbursementReceipt
+Repayment *-- "1" PaymentReceipt : receipt
+PaymentReceipt --> PaymentMethod
+
+note bottom of PaymentMethod
+  Money moves outside LendMe (no gateway).
+  Each method checks its own receipt format
+  (M-Pesa: 10 letters/digits). A receipt can be
+  recorded only once (PaymentReceiptService).
+end note
 
 note right of User
   <b>Borrower</b> and <b>Lender</b> are not subclasses:
   one User can be both (accountTypes), and on each
   LoanApplication / Loan takes the borrower or lender
   position. A login session acts in one mode at a time.
+end note
+
+note left of MemberStatus
+  verifyIdentity() is refused unless
+  memberStatus() is KYC_PENDING.
 end note
 
 note bottom of LoanApplication

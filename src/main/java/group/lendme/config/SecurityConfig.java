@@ -85,14 +85,16 @@ public class SecurityConfig {
         auth.requestMatchers(HttpMethod.POST, API + "/offers",
                         API + "/offers/*/pause", API + "/offers/*/resume", API + "/offers/*/close").hasAuthority(LENDER)
                 .requestMatchers(HttpMethod.PUT, API + "/offers/*").hasAuthority(LENDER)
-                .requestMatchers(HttpMethod.GET, API + "/offers/mine", API + "/applications/received").hasAuthority(LENDER)
+                .requestMatchers(HttpMethod.GET, API + "/offers/mine", API + "/applications/received",
+                        API + "/dashboard/lender", API + "/lender/members").hasAuthority(LENDER)
                 .requestMatchers(HttpMethod.POST, API + "/applications/*/review",
                         API + "/applications/*/approve", API + "/applications/*/reject").hasAuthority(LENDER);
     }
 
     /** Browsing offers, applying and repaying: borrower mode. */
     private static void borrowerModeRules(AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry auth) {
-        auth.requestMatchers(HttpMethod.GET, API + "/offers", API + "/applications/mine").hasAuthority(BORROWER)
+        auth.requestMatchers(HttpMethod.GET, API + "/offers", API + "/applications/mine",
+                        API + "/dashboard/borrower").hasAuthority(BORROWER)
                 .requestMatchers(HttpMethod.POST, API + "/applications",
                         API + "/applications/*/withdraw", API + "/loans/*/repayments").hasAuthority(BORROWER);
     }

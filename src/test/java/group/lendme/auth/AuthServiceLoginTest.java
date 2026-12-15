@@ -14,6 +14,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import group.lendme.config.SecurityProperties;
+import java.time.Duration;
+import java.util.List;
+import group.lendme.common.exception.UnauthorizedException;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -42,8 +46,13 @@ class AuthServiceLoginTest {
         otpService = mock(OtpService.class);
         tokenService = mock(TokenService.class);
         refreshTokenService = mock(RefreshTokenService.class);
+        SecurityProperties props = new SecurityProperties(
+                new SecurityProperties.Jwt("secret", "lendme", Duration.ofMinutes(15), Duration.ofDays(30)),
+                new SecurityProperties.Login(5, Duration.ofMinutes(15)),
+                new SecurityProperties.Otp(Duration.ofMinutes(10), 5, Duration.ofSeconds(60), List.of(" Demo@Example.com ")),
+                new SecurityProperties.Cors(List.of("http://localhost:5173")));
         authService = new AuthServiceImpl(users, passwordEncoder, otpService, tokenService,
-                refreshTokenService, null, null);
+                refreshTokenService, null, props);
 
         user = new User("Jane", "Doe", new NationalId("12345678"), AccountType.BORROWER,
                 new PhoneNumber("+254712345678"), new Email(EMAIL), "hash");
@@ -61,6 +70,35 @@ class AuthServiceLoginTest {
         assertThat(response.otpRequired()).isTrue();
         assertThat(response.sentTo()).isEqualTo("ja****@example.com");
         verify(otpService).issue(user, OtpPurpose.LOGIN);
+        verifyNoInteractions(tokenService, refreshTokenService);
+    }
+
+    @Test
+    void exemptDemoAccountLogsInWithoutACode() {
+        User demo = new User("Demo", "User", new NationalId("30000009"), AccountType.BORROWER,
+                new PhoneNumber("+254700000009"), new Email("demo@example.com"), "hash");
+        demo.markEmailVerified();
+        when(users.findByEmail(new Email("demo@example.com"))).thenReturn(Optional.of(demo));
+        Instant later = Instant.now().plusSeconds(900);
+        when(tokenService.issueAccessToken(any(), any())).thenReturn(new TokenService.AccessToken("access", later));
+        when(refreshTokenService.issue(any(), any())).thenReturn(new RefreshTokenService.IssuedRefreshToken("refresh", later));
+
+        LoginChallengeResponse response = authService.login(new LoginRequest("demo@example.com", "secret#123"));
+
+        assertThat(response.otpRequired()).isFalse();
+        assertThat(response.session().accessToken()).isEqualTo("access");
+        verifyNoInteractions(otpService);
+    }
+
+    @Test
+    void exemptAccountStillNeedsTheRightPassword() {
+        User demo = new User("Demo", "User", new NationalId("30000009"), AccountType.BORROWER,
+                new PhoneNumber("+254700000009"), new Email("demo@example.com"), "hash");
+        demo.markEmailVerified();
+        when(users.findByEmail(new Email("demo@example.com"))).thenReturn(Optional.of(demo));
+
+        assertThatThrownBy(() -> authService.login(new LoginRequest("demo@example.com", "wrong")))
+                .isInstanceOf(UnauthorizedException.class);
         verifyNoInteractions(tokenService, refreshTokenService);
     }
 

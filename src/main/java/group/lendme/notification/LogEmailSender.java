@@ -14,6 +14,11 @@ import org.springframework.stereotype.Component;
 public class LogEmailSender implements EmailSender {
 
     @Override
+    public String channel() {
+        return "Not sent: written to the server log (development)";
+    }
+
+    @Override
     public void send(String to, String subject, String body) {
         log.warn("MAIL_HOST not set - email NOT sent. To: {} | Subject: {}\n{}", to, subject, body);
     }

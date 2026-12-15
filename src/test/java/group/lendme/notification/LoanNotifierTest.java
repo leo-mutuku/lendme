@@ -44,11 +44,11 @@ class LoanNotifierTest {
     @Test
     void repaymentEmailsOnlyTheLender() {
         notifier.onRepaymentRecorded(new RepaymentRecordedEvent(UUID.randomUUID(), new BigDecimal("300"),
-                LocalDate.of(2027, 2, 1), new BigDecimal("800"), LoanStatus.ACTIVE,
+                LocalDate.of(2027, 2, 1), "M-Pesa SLK4H7X2PQ", new BigDecimal("800"), LoanStatus.ACTIVE,
                 "Ben Test", new Person("Lena", "lena@example.com")));
 
         verify(emailService).sendRepaymentReceived("lena@example.com", "Lena", "Ben Test",
-                new BigDecimal("300"), new BigDecimal("800"), LoanStatus.ACTIVE);
+                new BigDecimal("300"), "M-Pesa SLK4H7X2PQ", new BigDecimal("800"), LoanStatus.ACTIVE);
         verifyNoMoreInteractions(emailService);
     }
 }

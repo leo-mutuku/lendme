@@ -1,5 +1,7 @@
 package group.lendme.loan;
 
+import group.lendme.payment.PaymentReceiptService;
+import group.lendme.payment.PaymentReceipt;
 import group.lendme.common.exception.ForbiddenException;
 import group.lendme.common.exception.ResourceNotFoundException;
 import group.lendme.loan.dto.LoanResponse;
@@ -27,16 +29,12 @@ public class LoanServiceImpl implements LoanService {
     private final RepaymentRepository repayments;
     private final ApplicationEventPublisher events;
     private final LoanProperties props;
+    private final PaymentReceiptService paymentReceipts;
 
     @Transactional(readOnly = true)
     @Override
     public List<LoanResponse> mine(UUID userId, AccountType mode) {
-        List<Loan> found = mode == null ? loans.findAllInvolving(userId)
-                : switch (mode) {
-                    case BORROWER -> loans.findByBorrowerId(userId);
-                    case LENDER -> loans.findByLenderId(userId);
-                };
-        return found.stream()
+        return loans.findForMode(userId, mode).stream()
                 .sorted(Comparator.comparing(Loan::getDueDate).reversed())
                 .map(LoanResponse::from)
                 .toList();
@@ -56,10 +54,12 @@ public class LoanServiceImpl implements LoanService {
         if (!loan.isBorrower(borrowerId)) {
             throw new ForbiddenException("NOT_BORROWER", "Only the borrower can repay this loan");
         }
-        Repayment repayment = new Repayment(loan, request.amount(), LocalDate.now(props.zone()));
+        PaymentReceipt receipt = request.receipt();       // checks the receipt's format
+        paymentReceipts.requireUnused(receipt);
+        Repayment repayment = new Repayment(loan, request.amount(), LocalDate.now(props.zone()), receipt);
         loan.recordRepayment(repayment);       // the state refuses if the loan is completed or defaulted
         repayments.save(repayment);
-        events.publishEvent(RepaymentRecordedEvent.of(loan, repayment.getAmount(), repayment.getPaidOn()));
+        events.publishEvent(RepaymentRecordedEvent.of(loan, repayment));
         return LoanResponse.from(loan, repayments.findByLoanIdOrderByPaidOnAsc(loanId));
     }
 

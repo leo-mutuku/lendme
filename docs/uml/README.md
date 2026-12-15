@@ -6,13 +6,14 @@ names are the real ones, so a diagram can be checked against the source file.
 
 | # | Diagram | Type | Code it describes |
 |---|---------|------|-------------------|
-| 1 | [Domain model](01-domain-model.svg) | Class | `user`, `loan.offer`, `loan.application`, `loan`, `repayment`, `common.entity` |
+| 1 | [Domain model](01-domain-model.svg) | Class | `user`, `loan.offer`, `loan.application`, `loan`, `repayment`, `payment`, `common.entity` |
 | 2 | [Loan State pattern and LoanStatusJob](02-loan-state-pattern.svg) | Class | `Loan`, `LoanState`, `ActiveState`, `OverdueState`, `CompletedState`, `DefaultedState`, `LoanStatus`, `LoanStatusJob` |
 | 3 | [Lifecycles](03-state-machines.svg) | State machine | `LoanOffer` (OfferStatus), `LoanApplication` (ApplicationStatus), `Loan` (LoanStatus) |
 | 4 | [Service layer](04-service-layer.svg) | Class | controllers, service interfaces and their `…Impl` classes, `EmailSender`, events and `LoanNotifier` |
 | 5 | [Login and session mode](05-login-and-mode.svg) | Sequence | `AuthService.login` → `verifyLogin` → `chooseMode` |
 | 6 | [Apply, approve, repay](06-apply-approve-repay.svg) | Sequence | `LoanApplicationService`, `LoanApplication.approve`, `LoanService.repay` |
 | 7 | [Daily status job](07-loan-status-job.svg) | Sequence | `LoanStatusJob.runDaily` → `LoanService.checkDueDates` |
+| 8 | [Transactions, dashboards, lender's members](08-transactions-and-dashboards.svg) | Class | `Transaction`, `TransactionService`, `LoanPortfolio`, `DashboardService`, `LenderMemberService` |
 
 ## OOP concepts and patterns shown
 
@@ -25,7 +26,8 @@ names are the real ones, so a diagram can be checked against the source file.
 | **Polymorphism / Strategy** | `EmailSender` has two implementations, chosen by configuration (`SmtpEmailSender`, `LogEmailSender`) – diagram 4 |
 | **Dependency inversion** | controllers and jobs depend on service interfaces, never on `…Impl` classes – diagram 4 |
 | **Observer** | `LoanServiceImpl` publishes `LoanStatusChangedEvent` / `RepaymentRecordedEvent`; `LoanNotifier` listens and emails – diagrams 4, 6, 7 |
-| **Factory method** | `Loan.open(...)` is the only way to create a loan, called from `LoanApplication.approve()` – diagrams 1, 6 |
+| **Information expert** | `LoanPortfolio` computes every dashboard figure from its loans; `User.memberStatus()` says where a member stands and `User.verifyIdentity()` refuses unless it is KYC_PENDING – diagrams 1, 8 |
+| **Factory method** | `Loan.open(...)` is the only way to create a loan, called from `LoanApplication.approve()` – diagrams 1, 6; `Transaction.disbursementOf` / `Transaction.of` – diagram 8 |
 
 ## Differences from the first hand-drawn diagrams
 

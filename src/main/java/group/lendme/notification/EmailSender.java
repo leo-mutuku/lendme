@@ -9,4 +9,7 @@ package group.lendme.notification;
 public interface EmailSender {
 
     void send(String to, String subject, String body);
+
+    /** How emails are delivered, for the admin settings page. Each implementation describes itself. */
+    String channel();
 }

@@ -128,6 +128,11 @@ public class AuthServiceImpl implements AuthService {
         }
         ensureAllowed(user, now);
 
+        if (props.otp().isExempt(user.getEmail())) {          // demo accounts only (OTP_EXEMPT_EMAILS)
+            log.info("User {} logged in without a code (exempt demo account)", user.getId());
+            user.recordSuccessfulLogin(now);
+            return LoginChallengeResponse.signedIn(toAuthResponse(user, user.defaultMode().orElse(null)));
+        }
         boolean sent = otpService.issue(user, OtpPurpose.LOGIN) == OtpService.IssueResult.SENT;
         return LoginChallengeResponse.sentTo(user.getEmail().masked(), sent);
     }

@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,6 +39,17 @@ public interface LoanApplicationRepository extends JpaRepository<LoanApplication
     Page<LoanApplication> findByLender(@Param("lenderId") UUID lenderId,
                                        @Param("status") ApplicationStatus status,
                                        @Param("offerId") UUID offerId, Pageable pageable);
+
+    /** For dashboards: e.g. my requests still waiting for a decision. */
+    long countByApplicantIdAndStatusIn(UUID applicantId, Collection<ApplicationStatus> statuses);
+
+    /** For dashboards: requests to my offers still waiting for a decision. */
+    @EntityGraph(attributePaths = "applicant")
+    List<LoanApplication> findByReviewerIdAndStatusIn(UUID lenderId, Collection<ApplicationStatus> statuses);
+
+    /** Every request ever made to my offers (lender's members list). */
+    @EntityGraph(attributePaths = "applicant")
+    List<LoanApplication> findByReviewerId(UUID lenderId);
 
     boolean existsByApplicantIdAndOfferIdAndStatus(UUID applicantId, UUID offerId, ApplicationStatus status);
 }

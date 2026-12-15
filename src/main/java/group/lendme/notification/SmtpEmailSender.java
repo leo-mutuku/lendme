@@ -20,6 +20,11 @@ public class SmtpEmailSender implements EmailSender {
     }
 
     @Override
+    public String channel() {
+        return "Real email (SMTP)";
+    }
+
+    @Override
     public void send(String to, String subject, String body) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);

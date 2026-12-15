@@ -1,5 +1,6 @@
 package group.lendme.loan;
 
+import group.lendme.payment.PaymentReceipt;
 import group.lendme.common.entity.BaseEntity;
 import group.lendme.common.exception.BusinessRuleException;
 import group.lendme.loan.application.ApplicationStatus;
@@ -63,6 +64,12 @@ public class Loan extends BaseEntity {
     @Column(name = "due_date", nullable = false)
     private LocalDate dueDate;
 
+    /** How the lender sent the principal and the receipt; null only for loans made before V17. */
+    @Embedded
+    @AttributeOverride(name = "method", column = @Column(name = "disbursement_method"))
+    @AttributeOverride(name = "reference", column = @Column(name = "disbursement_reference"))
+    private PaymentReceipt disbursementReceipt;
+
     /** Stored in the database. Always matches state.status(). */
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -74,7 +81,7 @@ public class Loan extends BaseEntity {
     private LoanState state;
 
     /** Private: use open(). Self-lending, canLend and amount were checked by the application. */
-    private Loan(LoanApplication application, User lender, LocalDate startDate) {
+    private Loan(LoanApplication application, User lender, LocalDate startDate, PaymentReceipt disbursementReceipt) {
         this.application = application;
         this.borrower = application.getApplicant();
         this.lender = lender;
@@ -83,6 +90,8 @@ public class Loan extends BaseEntity {
         this.interestAmount = application.getInterestAmount();
         this.balance = principal.add(interestAmount);   // nothing repaid yet
         this.dueDate = startDate.plusMonths(application.getTermMonths());
+        this.disbursementReceipt = java.util.Objects.requireNonNull(disbursementReceipt,
+                "The receipt of the money sent to the borrower is required");
         setState(new ActiveState());   // a loan starts active - the request steps are done
     }
 
@@ -91,7 +100,8 @@ public class Loan extends BaseEntity {
      * Public because it lives in another package, so it checks the rules itself;
      * the UNIQUE(application_id) constraint stops a second loan per application.
      */
-    public static Loan open(LoanApplication application, User lender, LocalDate startDate) {
+    public static Loan open(LoanApplication application, User lender, LocalDate startDate,
+                            PaymentReceipt disbursementReceipt) {
         if (application.getStatus() != ApplicationStatus.APPROVED) {
             throw new BusinessRuleException("APPLICATION_NOT_APPROVED",
                     "Only an approved application can become a loan");
@@ -100,7 +110,7 @@ public class Loan extends BaseEntity {
                 || !application.getReviewer().getId().equals(lender.getId())) {
             throw new BusinessRuleException("NOT_REVIEWER", "Only the approving lender can fund this loan");
         }
-        return new Loan(application, lender, startDate);
+        return new Loan(application, lender, startDate, disbursementReceipt);
     }
 
     // ---------- actions: forwarded to the current state ----------

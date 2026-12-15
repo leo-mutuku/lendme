@@ -1,5 +1,7 @@
 package group.lendme.loan;
 
+import group.lendme.payment.PaymentMethod;
+import group.lendme.payment.PaymentReceiptService;
 import group.lendme.common.exception.BusinessRuleException;
 import group.lendme.common.exception.ForbiddenException;
 import group.lendme.common.exception.ResourceNotFoundException;
@@ -33,8 +35,9 @@ class LoanServiceImplTest {
     private final LoanRepository loans = mock(LoanRepository.class);
     private final RepaymentRepository repayments = mock(RepaymentRepository.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
+    private final PaymentReceiptService paymentReceipts = mock(PaymentReceiptService.class);
     private final LoanService loanService = new LoanServiceImpl(loans, repayments, events,
-            new LoanProperties(30, "0 5 0 * * *", ZoneId.of("Africa/Nairobi")));
+            new LoanProperties(30, "0 5 0 * * *", ZoneId.of("Africa/Nairobi")), paymentReceipts);
 
     private Loan loan;
     private UUID borrowerId;
@@ -54,7 +57,7 @@ class LoanServiceImplTest {
 
         @Test
         void borrowerRepaysAndTheRepaymentIsSaved() {
-            LoanResponse response = loanService.repay(loan.getId(), borrowerId, new RepaymentRequest(new BigDecimal("400")));
+            LoanResponse response = loanService.repay(loan.getId(), borrowerId, paid(new BigDecimal("400")));
 
             assertThat(response.balance()).isEqualByComparingTo("700");
             ArgumentCaptor<Repayment> saved = ArgumentCaptor.forClass(Repayment.class);
@@ -69,13 +72,13 @@ class LoanServiceImplTest {
 
         @Test
         void fullRepaymentCompletesTheLoan() {
-            LoanResponse response = loanService.repay(loan.getId(), borrowerId, new RepaymentRequest(new BigDecimal("1100")));
+            LoanResponse response = loanService.repay(loan.getId(), borrowerId, paid(new BigDecimal("1100")));
             assertThat(response.status()).isEqualTo(LoanStatus.COMPLETED);
         }
 
         @Test
         void lenderCannotRepay() {
-            assertThatThrownBy(() -> loanService.repay(loan.getId(), lenderId, new RepaymentRequest(BigDecimal.TEN)))
+            assertThatThrownBy(() -> loanService.repay(loan.getId(), lenderId, paid(BigDecimal.TEN)))
                     .isInstanceOf(ForbiddenException.class);
             verify(repayments, never()).save(any());
         }
@@ -84,7 +87,7 @@ class LoanServiceImplTest {
         void defaultedLoanRefusesRepaymentAndNothingIsSaved() {
             loan.markOverdue();
             loan.markDefaulted();
-            assertThatThrownBy(() -> loanService.repay(loan.getId(), borrowerId, new RepaymentRequest(BigDecimal.TEN)))
+            assertThatThrownBy(() -> loanService.repay(loan.getId(), borrowerId, paid(BigDecimal.TEN)))
                     .isInstanceOf(BusinessRuleException.class);
             verify(repayments, never()).save(any());
             verifyNoInteractions(events);
@@ -136,5 +139,10 @@ class LoanServiceImplTest {
             assertThat(loan.getStatus()).isEqualTo(LoanStatus.DEFAULTED);
             verify(events, times(2)).publishEvent(any(LoanStatusChangedEvent.class));
         }
+    }
+
+    /** Paid by M-Pesa with a valid receipt. */
+    private static RepaymentRequest paid(BigDecimal amount) {
+        return new RepaymentRequest(amount, PaymentMethod.MPESA, "slk4h7x2pq");
     }
 }

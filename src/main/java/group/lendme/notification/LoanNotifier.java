@@ -37,7 +37,7 @@ public class LoanNotifier {
         Person lender = event.lender();
         if (lender.email() != null) {
             send(lender, event.loanId(), () -> emailService.sendRepaymentReceived(lender.email(), lender.firstName(),
-                    event.borrowerName(), event.amount(), event.balanceAfter(), event.statusAfter()));
+                    event.borrowerName(), event.amount(), event.receipt(), event.balanceAfter(), event.statusAfter()));
         }
     }
 

@@ -18,6 +18,9 @@ public interface EmailService {
     /** Security notice after a password change. */
     void sendPasswordChanged(String to, String firstName);
 
+    /** An admin verified the member's identity; they can now lend. */
+    void sendKycVerified(String to, String firstName);
+
     /** Tells a borrower whether the lender approved or rejected their application. */
     void sendApplicationDecision(String to, String firstName, String offerTitle,
                                  boolean approved, String details);
@@ -26,6 +29,6 @@ public interface EmailService {
     void sendLoanStatusChanged(String to, String firstName, LoanStatus status, BigDecimal balance, LocalDate dueDate);
 
     /** Tells the lender a borrower paid; says so when the payment cleared the loan. */
-    void sendRepaymentReceived(String to, String firstName, String borrowerName, BigDecimal amount,
+    void sendRepaymentReceived(String to, String firstName, String borrowerName, BigDecimal amount, String receipt,
                                BigDecimal balanceAfter, LoanStatus statusAfter);
 }

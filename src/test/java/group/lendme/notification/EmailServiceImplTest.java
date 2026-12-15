@@ -28,7 +28,7 @@ class EmailServiceImplTest {
     @Test
     void repaymentEmailSaysWhenTheLoanIsFullyRepaid() {
         emailService.sendRepaymentReceived("lena@example.com", "Lena", "Ben Test",
-                new BigDecimal("1100"), BigDecimal.ZERO, LoanStatus.COMPLETED);
+                new BigDecimal("1100"), "M-Pesa SLK4H7X2PQ", BigDecimal.ZERO, LoanStatus.COMPLETED);
 
         verify(sender).send(eq("lena@example.com"), eq("Repayment received from Ben Test"), contains("fully repaid"));
     }

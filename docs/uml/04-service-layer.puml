@@ -10,6 +10,12 @@ package "Controllers (REST, /api/v1)" {
   class LoanApplicationController
   class LoanController
   class LoanAdminController
+  class UserAdminController
+  class TransactionController
+  class DashboardController
+  class LenderMemberController
+  class ReportController
+  class SettingsController
 }
 
 package "Service interfaces" {
@@ -36,7 +42,7 @@ package "Service interfaces" {
     + apply(borrowerId, req) : ApplicationResponse
     + withdraw(id, borrowerId) : ApplicationResponse
     + startReview(id, lenderId) : ApplicationResponse
-    + approve(id, lenderId) : ApplicationResponse
+    + approve(id, lenderId, ApproveRequest) : ApplicationResponse
     + reject(id, lenderId, reason) : ApplicationResponse
   }
   interface LoanService {
@@ -64,8 +70,35 @@ package "Service interfaces" {
     + sendLoanStatusChanged(...)
     + sendRepaymentReceived(...)
   }
+  interface UserAdminService {
+    + list(status, search, page) : PageResponse
+    + countByStatus() : Map<MemberStatus, Long>
+    + verifyKyc(userId) : MemberResponse
+  }
+  interface TransactionService {
+    + mine(userId, mode) : List<TransactionResponse>
+    + all() : List<TransactionResponse>
+  }
+  interface DashboardService {
+    + forBorrower(userId) : BorrowerDashboard
+    + forLender(userId) : LenderDashboard
+    + forAdmin() : AdminDashboard
+  }
+  interface LenderMemberService {
+    + membersOf(lenderId) : List<BorrowerMember>
+  }
+  interface ReportService {
+    + portfolio(from, to) : PortfolioReport
+  }
+  interface SettingsService {
+    + current() : PlatformSettings
+  }
+  interface PaymentReceiptService {
+    + requireUnused(PaymentReceipt)
+  }
   interface EmailSender {
     + send(to, subject, body)
+    + channel() : String
   }
 }
 
@@ -79,6 +112,13 @@ package "Implementations (@Service)" {
   class TokenServiceImpl
   class RefreshTokenServiceImpl
   class EmailServiceImpl
+  class UserAdminServiceImpl
+  class TransactionServiceImpl
+  class DashboardServiceImpl
+  class LenderMemberServiceImpl
+  class ReportServiceImpl
+  class SettingsServiceImpl
+  class PaymentReceiptServiceImpl
   class SmtpEmailSender <<used when spring.mail.host is set>>
   class LogEmailSender <<used when no mail host (dev)>>
 }
@@ -101,6 +141,12 @@ LoanApplicationController --> LoanApplicationService
 LoanController --> LoanService
 LoanAdminController --> LoanService
 LoanStatusJob --> LoanService
+UserAdminController --> UserAdminService
+TransactionController --> TransactionService
+DashboardController --> DashboardService
+LenderMemberController --> LenderMemberService
+ReportController --> ReportService
+SettingsController --> SettingsService
 
 AuthService <|.. AuthServiceImpl
 UserService <|.. UserServiceImpl
@@ -111,6 +157,13 @@ OtpService <|.. OtpServiceImpl
 TokenService <|.. TokenServiceImpl
 RefreshTokenService <|.. RefreshTokenServiceImpl
 EmailService <|.. EmailServiceImpl
+UserAdminService <|.. UserAdminServiceImpl
+TransactionService <|.. TransactionServiceImpl
+DashboardService <|.. DashboardServiceImpl
+LenderMemberService <|.. LenderMemberServiceImpl
+ReportService <|.. ReportServiceImpl
+SettingsService <|.. SettingsServiceImpl
+PaymentReceiptService <|.. PaymentReceiptServiceImpl
 EmailSender <|.. SmtpEmailSender
 EmailSender <|.. LogEmailSender
 
@@ -121,6 +174,12 @@ AuthServiceImpl --> EmailService
 OtpServiceImpl --> EmailService
 LoanApplicationServiceImpl --> EmailService
 EmailServiceImpl --> EmailSender
+UserAdminServiceImpl --> EmailService
+DashboardServiceImpl --> UserAdminService
+DashboardServiceImpl --> TransactionService
+LoanApplicationServiceImpl --> PaymentReceiptService
+LoanServiceImpl --> PaymentReceiptService
+SettingsServiceImpl --> EmailSender : asks channel()
 
 LoanServiceImpl ..> LoanStatusChangedEvent : publishes
 LoanServiceImpl ..> RepaymentRecordedEvent : publishes

@@ -1,5 +1,6 @@
 package group.lendme.loan.application;
 
+import group.lendme.payment.PaymentReceipt;
 import group.lendme.common.entity.BaseEntity;
 import group.lendme.common.exception.BusinessRuleException;
 import group.lendme.loan.Loan;
@@ -102,7 +103,7 @@ public class LoanApplication extends BaseEntity {
     }
 
     /** The request becomes a loan here, and only here. Takes the money out of the offer's pool. */
-    public Loan approve(User lender, LocalDate startDate) {
+    public Loan approve(User lender, LocalDate startDate, PaymentReceipt disbursementReceipt) {
         requireAwaitingDecision("approve");
         requireReviewer(lender);
         if (!lender.canLend()) {
@@ -110,7 +111,7 @@ public class LoanApplication extends BaseEntity {
         }
         offer.allocate(requestedAmount);
         this.status = ApplicationStatus.APPROVED;
-        return Loan.open(this, lender, startDate);
+        return Loan.open(this, lender, startDate, disbursementReceipt);
     }
 
     /** Rejected applications never produce a Loan. */

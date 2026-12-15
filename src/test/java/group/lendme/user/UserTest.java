@@ -74,6 +74,37 @@ class UserTest {
     }
 
     @Test
+    void memberStatusFollowsTheSignUpSteps() {
+        User user = new User("Jane", "Doe", ID, AccountType.BORROWER, PHONE, EMAIL, "hash");
+        assertThat(user.memberStatus()).isEqualTo(MemberStatus.EMAIL_NOT_VERIFIED);
+
+        user.markEmailVerified();
+        assertThat(user.memberStatus()).isEqualTo(MemberStatus.KYC_PENDING);
+
+        user.markKycVerified();
+        assertThat(user.memberStatus()).isEqualTo(MemberStatus.VERIFIED);
+
+        user.disable();
+        assertThat(user.memberStatus()).isEqualTo(MemberStatus.DISABLED);
+    }
+
+    @Test
+    void onlyAMemberWaitingForKycCanBeVerified() {
+        User user = new User("Jane", "Doe", ID, AccountType.BORROWER, PHONE, EMAIL, "hash");
+
+        assertThatThrownBy(user::verifyIdentity)              // email not confirmed yet
+                .isInstanceOf(BusinessRuleException.class);
+
+        user.markEmailVerified();
+        user.verifyIdentity();
+        assertThat(user.memberStatus()).isEqualTo(MemberStatus.VERIFIED);
+        assertThat(user.canLend()).isTrue();
+
+        assertThatThrownBy(user::verifyIdentity)              // already verified
+                .isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
     void accessIsDecidedByTheUser() {
         Instant now = Instant.now();
         User user = new User("Jane", "Doe", ID, AccountType.BORROWER, PHONE, EMAIL, "hash");

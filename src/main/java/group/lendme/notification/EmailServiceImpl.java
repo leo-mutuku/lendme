@@ -46,6 +46,16 @@ public class EmailServiceImpl implements EmailService {
     }
 
     @Override
+    public void sendKycVerified(String to, String firstName) {
+        sender.send(to, "Your LendMe identity is verified", """
+                Hi %s,
+
+                Good news: we have verified your identity. You can now lend on LendMe.
+                Turn on "Lend" under Profile & settings, then switch to lender mode to publish an offer.
+                """.formatted(firstName));
+    }
+
+    @Override
     public void sendApplicationDecision(String to, String firstName, String offerTitle,
                                         boolean approved, String details) {
         String subject = approved ? "Your LendMe loan application was approved"
@@ -74,7 +84,7 @@ public class EmailServiceImpl implements EmailService {
     }
 
     @Override
-    public void sendRepaymentReceived(String to, String firstName, String borrowerName, BigDecimal amount,
+    public void sendRepaymentReceived(String to, String firstName, String borrowerName, BigDecimal amount, String receipt,
                                       BigDecimal balanceAfter, LoanStatus statusAfter) {
         String outcome = statusAfter == LoanStatus.COMPLETED
                 ? "The loan is now fully repaid."
@@ -82,10 +92,10 @@ public class EmailServiceImpl implements EmailService {
         sender.send(to, "Repayment received from " + borrowerName, """
                 Hi %s,
 
-                %s repaid KES %s on a loan you funded.
+                %s repaid KES %s on a loan you funded (%s).
                 %s
 
                 Log in to LendMe to see the details.
-                """.formatted(firstName, borrowerName, amount.toPlainString(), outcome));
+                """.formatted(firstName, borrowerName, amount.toPlainString(), receipt, outcome));
     }
 }

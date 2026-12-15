@@ -1,5 +1,8 @@
 package group.lendme.loan.application;
 
+import group.lendme.loan.application.dto.ApproveRequest;
+import group.lendme.payment.PaymentReceiptService;
+import group.lendme.payment.PaymentReceipt;
 import group.lendme.common.dto.PageResponse;
 import group.lendme.common.exception.ConflictException;
 import group.lendme.common.exception.ResourceNotFoundException;
@@ -29,6 +32,7 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
     private final LoanRepository loans;
     private final UserRepository users;
     private final EmailService emailService;
+    private final PaymentReceiptService paymentReceipts;
 
     // ---------- borrower ----------
 
@@ -81,17 +85,20 @@ public class LoanApplicationServiceImpl implements LoanApplicationService {
 
     @Transactional
     @Override
-    public ApplicationResponse approve(UUID applicationId, UUID lenderId) {
+    public ApplicationResponse approve(UUID applicationId, UUID lenderId, ApproveRequest req) {
         LoanApplication application = findVisibleTo(applicationId, lenderId);
-        Loan loan = loans.save(application.approve(user(lenderId), LocalDate.now()));
+        PaymentReceipt receipt = req.receipt();          // checks the receipt's format
+        paymentReceipts.requireUnused(receipt);
+        Loan loan = loans.save(application.approve(user(lenderId), LocalDate.now(), receipt));
 
         User borrower = application.getApplicant();
         notify(borrower, application, true, """
                 Amount: %s
                 Interest (%s%% flat): %s
-                Total to repay: %s by %s""".formatted(
+                Total to repay: %s by %s
+                Money sent to you: %s""".formatted(
                 loan.getPrincipal(), loan.getInterestRatePercent(), loan.getInterestAmount(),
-                loan.getTotalRepayable(), loan.getDueDate()));
+                loan.getTotalRepayable(), loan.getDueDate(), loan.getDisbursementReceipt()));
         return ApplicationResponse.from(application, loan.getId());
     }
 

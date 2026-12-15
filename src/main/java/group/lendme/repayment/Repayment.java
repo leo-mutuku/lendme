@@ -1,5 +1,6 @@
 package group.lendme.repayment;
 
+import group.lendme.payment.PaymentReceipt;
 import group.lendme.common.entity.BaseEntity;
 import group.lendme.loan.Loan;
 import jakarta.persistence.*;
@@ -26,11 +27,18 @@ public class Repayment extends BaseEntity {
     @Column(name = "paid_on", nullable = false)
     private LocalDate paidOn;
 
-    public Repayment(Loan loan, BigDecimal amount, LocalDate paidOn) {
+    /** How the borrower paid and the receipt; null only for repayments recorded before V17. */
+    @Embedded
+    @AttributeOverride(name = "method", column = @Column(name = "payment_method"))
+    @AttributeOverride(name = "reference", column = @Column(name = "payment_reference"))
+    private PaymentReceipt receipt;
+
+    public Repayment(Loan loan, BigDecimal amount, LocalDate paidOn, PaymentReceipt receipt) {
         if (amount == null || amount.signum() <= 0)
             throw new IllegalArgumentException("Amount must be positive");
         this.loan = loan;
         this.amount = amount;
         this.paidOn = paidOn;
+        this.receipt = java.util.Objects.requireNonNull(receipt, "A payment receipt is required");
     }
 }

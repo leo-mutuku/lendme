@@ -175,7 +175,7 @@ class LoanStateTest {
     // ---------- helpers ----------
 
     private void pay(int amount) {
-        loan.recordRepayment(new Repayment(loan, money(amount), START.plusDays(10)));
+        loan.recordRepayment(new Repayment(loan, money(amount), START.plusDays(10), TestLoans.receipt()));
     }
 
     private static void assertRefused(Runnable action, String errorCode) {

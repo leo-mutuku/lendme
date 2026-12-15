@@ -1,5 +1,6 @@
 package group.lendme.loan;
 
+import group.lendme.repayment.Repayment;
 import group.lendme.loan.LoanStatusChangedEvent.Person;
 
 import java.math.BigDecimal;
@@ -17,14 +18,16 @@ public record RepaymentRecordedEvent(
         UUID loanId,
         BigDecimal amount,
         LocalDate paidOn,
+        String receipt,
         BigDecimal balanceAfter,
         LoanStatus statusAfter,
         String borrowerName,
         Person lender
 ) {
-    public static RepaymentRecordedEvent of(Loan loan, BigDecimal amount, LocalDate paidOn) {
+    public static RepaymentRecordedEvent of(Loan loan, Repayment repayment) {
         String lenderEmail = loan.getLender().getEmail() == null ? null : loan.getLender().getEmail().value();
-        return new RepaymentRecordedEvent(loan.getId(), amount, paidOn, loan.getBalance(), loan.getStatus(),
+        return new RepaymentRecordedEvent(loan.getId(), repayment.getAmount(), repayment.getPaidOn(),
+                repayment.getReceipt().toString(), loan.getBalance(), loan.getStatus(),
                 loan.getBorrower().getFullName(),
                 new Person(loan.getLender().getFirstName(), lenderEmail));
     }

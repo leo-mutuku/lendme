@@ -3,6 +3,7 @@ package group.lendme.loan;
 import group.lendme.loan.application.LoanApplication;
 import group.lendme.loan.offer.LoanOffer;
 import group.lendme.loan.offer.OfferTerms;
+import group.lendme.payment.PaymentReceipt;
 import group.lendme.user.*;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -36,9 +37,14 @@ public final class TestLoans {
 
     public static Loan openLoan(LocalDate start) {
         Submitted submitted = submittedApplication(start);
-        Loan loan = submitted.application().approve(submitted.lender(), start);
+        Loan loan = submitted.application().approve(submitted.lender(), start, receipt());
         ReflectionTestUtils.setField(loan, "id", UUID.randomUUID());
         return loan;
+    }
+
+    /** A valid M-Pesa receipt; unit tests don't check uniqueness. */
+    public static PaymentReceipt receipt() {
+        return PaymentReceipt.mpesa("SLK4H7X2PQ");
     }
 
     public static BigDecimal money(int amount) {
