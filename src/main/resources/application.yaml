@@ -68,6 +68,9 @@ lendme:
     # LoanStatusJob: every day at 00:05 (sec min hour day month weekday).
     status-job-cron: "0 5 0 * * *"
     zone: Africa/Nairobi
+  demo:
+    seed: ${DEMO_SEED:false}
+    password: ${DEMO_PASSWORD:}
 
   logging:
     level:
